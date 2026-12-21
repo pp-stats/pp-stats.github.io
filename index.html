@@ -23,9 +23,65 @@
       position: fixed; inset: 0; width: 100%; height: 100%; border: 0;
       padding-top: env(safe-area-inset-top); box-sizing: border-box; background: #163250;
     }
+    #ppShare {
+      position: fixed; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 10;
+      background: #ffffff; color: #111827; border-radius: 14px; padding: 14px 16px;
+      box-shadow: 0 8px 28px rgba(0,0,0,.35); font: 15px/1.6 'Segoe UI', Tahoma, sans-serif;
+    }
+    #ppShare[hidden] { display: none; }
+    #ppShare p { margin: 0 0 10px; }
+    #ppShare .row { display: flex; gap: 10px; }
+    #ppShare button { flex: 1; border: 0; border-radius: 10px; padding: 11px 12px; font: inherit; cursor: pointer; }
+    #ppShare .go { background: #1c7f4c; color: #fff; font-weight: 600; }
+    #ppShare .no { background: #e5e7eb; color: #111827; flex: 0 0 auto; }
   </style>
 </head>
 <body>
+  <!-- إرسال ملف PDF عبر واتساب: المنصة داخل إطار Google لا تستطيع فتح قائمة المشاركة،
+       فترسل الملف إلى هذه الصفحة، وهي تفتح قائمة المشاركة في الجوال -->
+  <div id="ppShare" role="dialog" aria-live="polite" hidden>
+    <p id="ppShareMsg">ملف PDF جاهز للإرسال.</p>
+    <div class="row">
+      <button type="button" class="go" id="ppShareGo">إرسال عبر واتساب</button>
+      <button type="button" class="no" id="ppShareNo">إلغاء</button>
+    </div>
+  </div>
+  <script>
+  (function () {
+    var OK = /^https:\/\/[a-z0-9-]+\.googleusercontent\.com$/;
+    var box = document.getElementById('ppShare'), msg = document.getElementById('ppShareMsg');
+    var go = document.getElementById('ppShareGo'), no = document.getElementById('ppShareNo');
+    var file = null;
+    function show(t) { msg.textContent = t; go.hidden = false; box.hidden = false; }
+    function hide() { box.hidden = true; file = null; }
+    function download() {
+      var a = document.createElement('a'), u = URL.createObjectURL(file);
+      a.href = u; a.download = file.name; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(u); }, 60000);
+      msg.textContent = 'تم تنزيل الملف. افتح المحادثة في واتساب وأرفقه كمستند.'; go.hidden = true;
+    }
+    window.addEventListener('message', function (e) {
+      if (!OK.test(e.origin) || !e.data || typeof e.data !== 'object') return;
+      if (e.data.pp === 'ping') { try { e.source.postMessage({ pp: 'pong' }, e.origin); } catch (x) {} return; }
+      if (e.data.pp === 'share' && e.data.buf instanceof ArrayBuffer) {
+        var name = String(e.data.name || 'report.pdf').replace(/[\\/:*?"<>|]/g, '-').slice(0, 120);
+        if (!/\.pdf$/i.test(name)) name += '.pdf';
+        file = new File([e.data.buf], name, { type: 'application/pdf' });
+        show('ملف PDF جاهز: ' + name);
+      }
+    });
+    go.addEventListener('click', function () {
+      if (!file) return;
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        navigator.share({ files: [file] }).then(hide).catch(function (err) {
+          if (err && err.name === 'AbortError') return;
+          download();
+        });
+      } else download();
+    });
+    no.addEventListener('click', hide);
+  })();
+  </script>
   <!-- رابط المنصة من Apps Script -->
   <iframe src="https://script.google.com/macros/s/AKfycbwbwKFKVIbd0XVrBkZItmM2HUtBB1Cv2PjQWGRlID3IfpBzjolO5V03Mz_EwHFSWKHm7A/exec"
           title="الإحصائية"
