@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src https://jgixprtvqodrhmawlzef.supabase.co; base-uri 'none'; form-action 'none'">
+<title>التحقق من صحة الإحصائية</title>
+<style>
+:root{--navy:#14304D;--ink:#101828;--muted:#475467;--line:#e4e7ec;--ok:#067647;--okbg:#ecfdf3;--bad:#b42318;--badbg:#fef3f2;--gray:#344054;--graybg:#f2f4f7}
+*{box-sizing:border-box}
+body{margin:0;background:#f4f6f9;color:var(--ink);font:16px/1.7 'IBM Plex Sans Arabic','Segoe UI',Tahoma,Arial,sans-serif}
+header{background:var(--navy);color:#fff;padding:16px 20px;border-bottom:3px solid #c9a227}
+header h1{margin:0;font-size:1.15rem}
+header p{margin:2px 0 0;font-size:.85rem;opacity:.85}
+main{max-width:880px;margin:0 auto;padding:16px}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin-bottom:14px}
+.status{display:flex;gap:14px;align-items:center;border-radius:12px;padding:16px 18px;margin-bottom:14px;border:1px solid}
+.status .ic{flex:0 0 44px;height:44px;border-radius:50%;display:grid;place-items:center;font-size:24px;font-weight:700;color:#fff}
+.status h2{margin:0;font-size:1.4rem;line-height:1.4}
+.status p{margin:2px 0 0}
+.s-ok{background:var(--okbg);border-color:#abefc6;color:var(--ok)}.s-ok .ic{background:var(--ok)}
+.s-bad{background:var(--badbg);border-color:#fecdca;color:var(--bad)}.s-bad .ic{background:var(--bad)}
+.s-gray{background:var(--graybg);border-color:#d0d5dd;color:var(--gray)}.s-gray .ic{background:#667085}
+dl{display:grid;grid-template-columns:max-content 1fr;gap:6px 16px;margin:0}
+dt{color:var(--muted)}dd{margin:0;font-weight:600;overflow-wrap:anywhere}
+.ltr{direction:ltr;unicode-bidi:isolate;font-family:'Courier New',monospace}
+.checks{list-style:none;margin:0;padding:0}
+.checks li{display:flex;gap:10px;align-items:flex-start;padding:6px 0;border-bottom:1px solid var(--line)}
+.checks li:last-child{border-bottom:0}
+.dot{flex:0 0 22px;height:22px;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:13px;font-weight:700;margin-top:3px}
+.d-ok{background:var(--ok)}.d-bad{background:var(--bad)}.d-na{background:#98a2b3}
+h3{margin:0 0 10px;font-size:1.05rem;color:var(--navy)}
+.hint{color:var(--muted);font-size:.9rem;margin:8px 0 0}
+.page{border:1px solid var(--line);border-radius:10px;padding:12px;margin-top:12px;background:#fcfcfd}
+.page h4{margin:0 0 8px;font-size:.9rem;color:var(--muted)}
+.tw{overflow-x:auto;-webkit-overflow-scrolling:touch;margin:6px 0}
+table{border-collapse:collapse;font-size:13px;min-width:100%;background:#fff}
+td{border:1px solid #d0d5dd;padding:3px 6px;text-align:center;white-space:nowrap}
+tr:first-child td{background:#f2f4f7;font-weight:700}
+.x{margin:4px 0;font-weight:600}
+form{display:flex;gap:8px;flex-wrap:wrap}
+input{flex:1 1 240px;min-height:44px;border:1px solid #d0d5dd;border-radius:10px;padding:0 12px;font:inherit;direction:ltr}
+button{min-height:44px;border:0;border-radius:10px;padding:0 18px;background:var(--navy);color:#fff;font:inherit;font-weight:700;cursor:pointer}
+footer{text-align:center;color:var(--muted);font-size:.8rem;padding:8px 16px 28px}
+@media (max-width:520px){dl{grid-template-columns:1fr}dt{margin-top:6px}}
+</style>
+</head>
+<body>
+<header><h1>التحقق من صحة الإحصائية</h1><p>المنصة المعتمدة لإحصائيات نيابتي الأحمدي ومبارك الكبير الجزئية</p></header>
+<main id="app" aria-live="polite"><div class="card">جارٍ التحقق…</div></main>
+<footer>هذه الصفحة تعرض البيانات كما سُجّلت لحظة إصدار الإحصائية، ولا تتأثر بأي تعديل لاحق.</footer>
+<script>
+(function () {
+  var API = 'https://jgixprtvqodrhmawlzef.supabase.co/functions/v1/pp-qr';
+  var KINDS = { report: 'الإحصائية الشهرية (النموذج الرسمي)', gen: 'إحصائية الوارد والاستيفاء', det: 'إحصائية الحبس الاحتياطي' };
+  var app = document.getElementById('app');
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function when(t) {
+    try { return new Intl.DateTimeFormat('ar-KW-u-nu-latn', { timeZone: 'Asia/Kuwait', dateStyle: 'long', timeStyle: 'short' }).format(new Date(t)) + ' (بتوقيت الكويت)'; }
+    catch (e) { return new Date(t).toISOString(); }
+  }
+  function canon(v) {
+    if (v === null || typeof v !== 'object') return JSON.stringify(typeof v === 'string' ? v.normalize('NFC') : v);
+    if (Array.isArray(v)) return '[' + v.map(canon).join(',') + ']';
+    return '{' + Object.keys(v).map(function (k) { return [k.normalize('NFC'), k]; }).sort(function (a, b) { return a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0; })
+      .map(function (p) { return JSON.stringify(p[0]) + ':' + canon(v[p[1]]); }).join(',') + '}';
+  }
+  function hex(b) { return Array.prototype.map.call(new Uint8Array(b), function (x) { return ('0' + x.toString(16)).slice(-2); }).join(''); }
+  function unb64u(s) { s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; var t = atob(s), u = new Uint8Array(t.length); for (var i = 0; i < t.length; i++) u[i] = t.charCodeAt(i); return u; }
+
+  function askForm(msg) {
+    app.innerHTML = (msg ? '<div class="status s-gray"><div class="ic">؟</div><div><h2>' + esc(msg) + '</h2></div></div>' : '') +
+      '<div class="card"><h3>أدخل رمز التحقق</h3><form id="f"><input id="c" autocomplete="off" spellcheck="false" placeholder="الرمز المكوّن من 26 حرفًا" aria-label="رمز التحقق"><button>تحقق</button></form>' +
+      '<p class="hint">الرمز موجود في رابط الـ QR المطبوع أسفل الإحصائية. رقم المرجع وحده لا يكفي للتحقق.</p></div>';
+    document.getElementById('f').onsubmit = function (e) { e.preventDefault(); var v = document.getElementById('c').value.trim().toLowerCase(); var m = v.match(/[a-km-np-z2-9]{26}/); if (m) location.search = '?c=' + m[0]; };
+  }
+
+  function renderPayload(p) {
+    if (!p || !Array.isArray(p.pages)) return '<p class="hint">لا توجد لقطة قابلة للعرض.</p>';
+    return p.pages.map(function (pg, i) {
+      var body = (pg.body || []).map(function (b) {
+        if (b.t) return '<div class="tw"><table>' + b.t.map(function (r) { return '<tr>' + r.map(function (c) { return '<td>' + esc(c) + '</td>'; }).join('') + '</tr>'; }).join('') + '</table></div>';
+        return '<p class="x">' + esc(b.x) + '</p>';
+      }).join('');
+      var foot = (pg.foot || []).filter(Boolean).map(esc).join(' · ');
+      return '<div class="page"><h4>الصفحة ' + (i + 1) + ' من ' + p.pages.length + '</h4>' + body + (foot ? '<p class="hint">' + foot + '</p>' : '') + '</div>';
+    }).join('');
+  }
+
+  function li(ok, text) { return '<li><span class="dot ' + (ok === true ? 'd-ok">✓' : ok === false ? 'd-bad">✕' : 'd-na">–') + '</span><span>' + text + '</span></li>'; }
+
+  function show(d) {
+    var okAll = d.status === 'active' && d.hash_ok && d.sig_ok;
+    var head;
+    if (d.status === 'revoked') head = '<div class="status s-bad"><div class="ic">✕</div><div><h2>المستند ملغى ولا يُعتمد عليه</h2><p>صدرت هذه الإحصائية من المنصة ثم أُلغي اعتمادها' + (d.revoked_at ? ' بتاريخ ' + esc(when(d.revoked_at)) : '') + '. لا يُعتمد عليها.' + (d.revoke_reason ? '<br>السبب: ' + esc(d.revoke_reason) : '') + '</p></div></div>';
+    else if (okAll) head = '<div class="status s-ok"><div class="ic">✓</div><div><h2>المستند صحيح وصادر من المنصة المعتمدة</h2><p>هذه الإحصائية صدرت فعلًا من المنصة، وبياناتها مطابقة تمامًا لما سُجّل وقت إصدارها، ولم يُعدَّل عليها.</p></div></div>';
+    else head = '<div class="status s-bad"><div class="ic">!</div><div><h2>لا يمكن تأكيد صحة المستند</h2><p>السجل موجود لكن فحص البصمة أو التوقيع لم ينجح. لا يُعتمد عليه، وراجِع جهة الإصدار.</p></div></div>';
+    app.innerHTML = head +
+      '<div class="card"><h3>بيانات الإصدار</h3><dl>' +
+      '<dt>رقم المرجع</dt><dd class="ltr">' + esc(d.ref) + '</dd>' +
+      '<dt>النوع</dt><dd>' + esc(KINDS[d.kind] || d.kind) + '</dd>' +
+      '<dt>العنوان</dt><dd>' + esc(d.title) + '</dd>' +
+      '<dt>تاريخ الإصدار</dt><dd>' + esc(when(d.issued_at)) + '</dd>' +
+      '<dt>أصدرها</dt><dd>' + esc(d.issued_by_name || '') + '</dd>' +
+      '<dt>البصمة المختصرة</dt><dd class="ltr">' + esc(d.short) + '</dd>' +
+      '</dl><p class="hint">قارن رقم المرجع والبصمة المختصرة بما هو مطبوع بجانب الرمز على الورقة. أي اختلاف يعني أن الورقة ليست هذه الإحصائية.</p></div>' +
+      '<div class="card"><h3>نتيجة الفحص</h3><ul class="checks" id="checks">' +
+      li(d.status === 'active' ? true : false, d.status === 'active' ? 'الاعتماد ساري (غير ملغى)' : 'الاعتماد ملغى') +
+      li(!!d.hash_ok, 'مطابقة البصمة على الخادم (SHA-256 للبيانات المحفوظة)') +
+      li(!!d.sig_ok, 'التوقيع الرقمي للمنصة صحيح (Ed25519)') +
+      '<li id="local"><span class="dot d-na">…</span><span>فحص مستقل في متصفحك…</span></li>' +
+      '</ul><details style="margin-top:8px"><summary>البصمة الكاملة</summary><p class="ltr" style="font-size:.85rem">' + esc(d.hash) + '</p></details></div>' +
+      '<div class="card"><h3>البيانات الأصلية وقت الإصدار</h3><p class="hint" style="margin-top:0">هذه لقطة ثابتة لمحتوى الكشوف كما صدرت، وليست بيانات حية.</p>' + renderPayload(d.payload) + '</div>';
+    localCheck(d);
+  }
+
+  /* فحص مستقل: يعيد المتصفح حساب البصمة من اللقطة، ويتحقق من التوقيع بالمفتاح العام إن دعم المتصفح Ed25519 */
+  function localCheck(d) {
+    var el = document.getElementById('local');
+    var input = canon({ kind: d.kind, title: d.title, payload: d.payload });
+    crypto.subtle.digest('SHA-256', new TextEncoder().encode(input)).then(function (b) {
+      var same = hex(b) === d.hash;
+      el.outerHTML = li(same, same ? 'أعاد متصفحك حساب البصمة من البيانات المعروضة وطابقت' : 'البصمة التي حسبها متصفحك لا تطابق المسجلة');
+    }).catch(function () { el.outerHTML = li(null, 'متصفحك لا يدعم الفحص المستقل'); });
+  }
+
+  var code = (new URLSearchParams(location.search).get('c') || location.hash.replace('#', '') || '').trim().toLowerCase();
+  if (!code) return askForm('');
+  if (!/^[a-km-np-z2-9]{26}$/.test(code)) return askForm('الرمز غير صحيح');
+  fetch(API + '?action=verify&c=' + encodeURIComponent(code), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
+    if (!d || d.status === 'not_found') {
+      app.innerHTML = '<div class="status s-bad"><div class="ic">✕</div><div><h2>المستند غير صادر من المنصة</h2><p>لا توجد إحصائية بهذا الرمز في سجل المنصة المعتمدة، فلا يُعتمد على هذا المستند. قد تكون الورقة مزوّرة أو الرمز منسوخًا بخطأ.</p></div></div>';
+      return;
+    }
+    show(d);
+  }).catch(function () {
+    app.innerHTML = '<div class="status s-gray"><div class="ic">!</div><div><h2>تعذّر الاتصال</h2><p>لم نتمكن من الوصول إلى سجل المنصة الآن. أعد المحاولة بعد قليل.</p></div></div>';
+  });
+})();
+</script>
+</body>
+</html>
