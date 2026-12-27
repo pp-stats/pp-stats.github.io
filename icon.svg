@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1024 1024">
+  <rect width="1024" height="1024" fill="#ffffff"/>
+  <defs>
+    <clipPath id="safe"><rect x="0" y="0" width="1024" height="1024" rx="205" ry="205"/></clipPath>
+  </defs>
+  <image x="0" y="0" width="1024" height="1024" xlink:href="WhatsApp%20Image%202026-12-27%20at%2005.26.33.jpeg" preserveAspectRatio="xMidYMid meet" clip-path="url(#safe)"/>
+</svg>
