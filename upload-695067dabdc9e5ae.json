@@ -10,15 +10,9 @@
   "theme_color": "#163250",
   "icons": [
     {
-      "src": "icon.svg?v=20261227-2",
-      "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any"
-    },
-    {
-      "src": "WhatsApp%20Image%202026-12-27%20at%2005.26.33.jpeg?v=20261227-2",
-      "sizes": "1024x1024",
-      "type": "image/jpeg",
+      "src": "icon-256.png?v=20261227-3",
+      "sizes": "256x256",
+      "type": "image/png",
       "purpose": "any"
     }
   ]
