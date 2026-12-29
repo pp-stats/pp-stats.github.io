@@ -2384,6 +2384,111 @@ if(SYNC_URL){
   }
 })();
 </script>
+<script id="admin-tools">
+/* لمشرف النظام: تنزيل نسخة احتياطية مشفّرة، وفحصها، وسجل عمليات المستخدمين */
+(function(){
+  var API='https://jgixprtvqodrhmawlzef.supabase.co/functions/v1/pp-admin', ITER=600000;
+  var TEXT={pass:'الرقم السري للمشرف غير صحيح.',locked:'محاولات خاطئة كثيرة. حاول بعد 15 دقيقة.',auth:'انتهت الجلسة. سجّل الدخول من جديد.',denied:'هذا الإجراء لمشرف الموقع.',net:'تعذّر الاتصال. تأكد من الإنترنت.'};
+  function err(c){return TEXT[c]||'حدث خطأ. أعد المحاولة.';}
+  function $(s){return document.querySelector(s);}
+  function el(tag,text,cls){var e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e;}
+  function tok(){try{return sessionStorage.getItem('am_tok')||'';}catch(e){return '';}}
+  function call(b){b.token=tok();return fetch(API,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(b)}).then(function(r){return r.json();}).catch(function(){return {error:'net'};});}
+  function when(s){return new Date(s).toLocaleString('ar-KW-u-nu-latn',{dateStyle:'short',timeStyle:'short'});}
+  function b64(u){var s='';for(var i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(s);}
+  function unb64(s){return Uint8Array.from(atob(s),function(c){return c.charCodeAt(0);});}
+  function keyFrom(pass,salt,iter){return crypto.subtle.importKey('raw',new TextEncoder().encode(pass),'PBKDF2',false,['deriveKey']).then(function(k){
+    return crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt:salt,iterations:iter},k,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);});}
+  function seal(obj,pass){var salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));
+    return keyFrom(pass,salt,ITER).then(function(k){return crypto.subtle.encrypt({name:'AES-GCM',iv:iv},k,new TextEncoder().encode(JSON.stringify(obj)));}).then(function(c){
+      return JSON.stringify({app:'pp-stats',kind:'full-backup',v:1,at:obj.at,kdf:{name:'PBKDF2-SHA256',iter:ITER,salt:b64(salt)},cipher:'AES-256-GCM',iv:b64(iv),data:b64(new Uint8Array(c))});});}
+  function unseal(text,pass){var f=JSON.parse(text);if(f.app!=='pp-stats'||f.kind!=='full-backup')return Promise.reject(new Error('type'));
+    return keyFrom(pass,unb64(f.kdf.salt),f.kdf.iter).then(function(k){return crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(f.iv)},k,unb64(f.data));}).then(function(p){return JSON.parse(new TextDecoder().decode(p));});}
+
+  var st=document.createElement('style');
+  st.textContent='#adDlg{position:fixed;inset:0;background:rgba(14,42,71,.6);z-index:9000;display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:24px 12px}'+
+    '#adDlg .box{background:#fff;color:#101828;border-radius:14px;width:100%;max-width:560px;padding:18px;direction:rtl;text-align:right}'+
+    '#adDlg h3{margin:14px 0 8px;color:#0e2a47;border-top:1px solid #e3e8ef;padding-top:12px}#adDlg h3:first-child{margin-top:0;border:0;padding:0}#adDlg p{margin:0 0 8px}'+
+    '#adDlg label{display:block;margin-bottom:8px}#adDlg input{display:block;width:100%;box-sizing:border-box;margin-top:4px;padding:10px;border:1px solid #cfd6e0;border-radius:10px;font:inherit}'+
+    '#adDlg button{width:100%;justify-content:center;margin-top:4px}#adDlg .note{color:#b42318;min-height:1.4em;margin-top:6px}#adDlg .note.ok{color:#067647}'+
+    '#adDlg .item{border-bottom:1px solid #eef1f5;padding:7px 0;line-height:1.7}#adDlg .item small{color:#667085;display:block}#adDlg .logbox{max-height:300px;overflow:auto}'+
+    '@media print{#adDlg{display:none!important}}';
+  document.head.appendChild(st);
+
+  function close(){var d=$('#adDlg');if(d)d.remove();}
+  function field(parent,label,type,attrs){var l=el('label',label),i=el('input');i.type=type;for(var k in attrs||{})i.setAttribute(k,attrs[k]);l.appendChild(i);parent.appendChild(l);return i;}
+  function note(parent){var n=el('p',null,'note');parent.appendChild(n);return function(t,ok){n.textContent=t||'';n.className='note'+(ok?' ok':'');};}
+  function btn(parent,label,cls,fn){var b=el('button',label,'btn'+(cls?' '+cls:''));b.type='button';b.onclick=function(){if(b.disabled)return;b.disabled=true;Promise.resolve(fn()).then(function(){b.disabled=false;},function(){b.disabled=false;});};parent.appendChild(b);return b;}
+
+  function open(){
+    close();
+    var d=el('div');d.id='adDlg';d.setAttribute('role','dialog');d.setAttribute('aria-modal','true');
+    var box=el('div',null,'box');d.appendChild(box);document.body.appendChild(d);
+
+    box.appendChild(el('h3','تنزيل نسخة احتياطية مشفّرة'));
+    box.appendChild(el('p','تشمل كل البيانات. اختر كلمة لحماية الملف (10 خانات على الأقل) واحفظها: من دونها لا يُفتح الملف ولا يمكن استرجاعها.'));
+    var a=field(box,'رقمك السري (مشرف الموقع)','password',{autocomplete:'off',id:'adAdm'});
+    var p1=field(box,'كلمة حماية الملف','password',{autocomplete:'new-password',id:'adP1'});
+    var p2=field(box,'أعد كتابتها','password',{autocomplete:'new-password',id:'adP2'});
+    var say1;
+    btn(box,'تنزيل النسخة','primary',function(){
+      if(p1.value.length<10){say1('كلمة حماية الملف 10 خانات على الأقل.');return;}
+      if(p1.value!==p2.value){say1('الكلمتان غير متطابقتين.');return;}
+      say1('جاري تجهيز النسخة...',true);
+      return call({action:'export',adminPass:a.value}).then(function(r){
+        if(r.error){say1(err(r.error));return;}
+        return seal(r.backup,p1.value).then(function(text){
+          var l=el('a');l.href=URL.createObjectURL(new Blob([text],{type:'application/json'}));
+          l.download='pp-stats-backup-'+r.backup.at.slice(0,10)+'.ppbak';document.body.appendChild(l);l.click();
+          setTimeout(function(){URL.revokeObjectURL(l.href);l.remove();},1000);
+          a.value=p1.value=p2.value='';say1('نُزّلت النسخة. احفظها خارج هذا الجهاز أيضًا.',true);
+        });
+      });
+    });
+    say1=note(box);
+
+    box.appendChild(el('h3','فحص ملف نسخة'));
+    var file=field(box,'ملف النسخة','file',{accept:'.ppbak',id:'adFile'});
+    var cp=field(box,'كلمة حماية الملف','password',{autocomplete:'off',id:'adP3'});
+    var say2;
+    btn(box,'فحص','',function(){
+      if(!file.files[0]){say2('اختر الملف أولًا.');return;}
+      say2('جاري الفتح...',true);
+      return file.files[0].text().then(function(t){return unseal(t,cp.value);}).then(function(o){
+        var db=o.data.db||{};
+        say2('الملف سليم — '+when(o.at)+': '+(db.users||[]).length+' مستخدمًا، '+(db.cases||[]).length+' قضية، '+(o.tables.reports||[]).length+' كشفًا.',true);
+      }).catch(function(){say2('تعذّر فتح الملف: الكلمة غير صحيحة أو الملف تالف.');});
+    });
+    say2=note(box);
+
+    box.appendChild(el('h3','سجل عمليات المستخدمين'));
+    var lb=el('div','جاري التحميل...','logbox');box.appendChild(lb);
+    call({action:'log'}).then(function(r){
+      lb.textContent='';
+      if(r.error){lb.textContent=err(r.error);return;}
+      if(!r.log.length){lb.textContent='لا توجد عمليات بعد.';return;}
+      r.log.forEach(function(x){
+        var it=el('div',null,'item');it.appendChild(el('div',x.action+(x.target_name?': '+x.target_name:'')));
+        if(x.detail)it.appendChild(el('small',x.detail));
+        it.appendChild(el('small',x.actor_name+' — '+when(x.at)));lb.appendChild(it);
+      });
+    });
+    var c=el('button','إغلاق','btn');c.type='button';c.style.marginTop='12px';c.onclick=close;box.appendChild(c);
+  }
+
+  var out=$('#bLogout');if(!out)return;
+  var b=el('button','🗂 النسخ والسجل','btn sm');b.type='button';b.id='bAdmin';b.hidden=true;b.style.display='none';b.onclick=open;
+  out.parentNode.insertBefore(b,out);
+  function show(v){b.hidden=!v;b.style.display=v?'':'none';}
+  out.addEventListener('click',function(){show(false);close();});
+  var last='';
+  setInterval(function(){
+    var t=tok();
+    if(!t){if(last){last='';show(false);close();}return;}
+    if(t!==last){last=t;show(false);call({action:'status'}).then(function(r){if(r.admin)show(true);else if(r.error==='net')last='';});}
+  },2000);
+})();
+</script>
 </body>
 </html><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM&#43;Plex&#43;Sans&#43;Arabic:wght@400;500;600;700&amp;display=swap">
 <style id="ui-theme-19">
