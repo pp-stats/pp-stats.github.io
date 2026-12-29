@@ -2489,6 +2489,16 @@ if(SYNC_URL){
   },2000);
 })();
 </script>
+<style id="side-head">
+/* بطاقة الشعار بارتفاع رأس الصفحة حتى لا يبقى فراغ فوق القائمة الجانبية (الشاشات العريضة فقط) */
+@media screen and (min-width:1100px){
+html body.ui17 #app>.logoBox{align-self:stretch;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;margin-bottom:16px;padding:10px 12px;position:relative;overflow:hidden}
+html body.ui17 #app>.logoBox::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,#b58b4c,#dcbc84 50%,#b58b4c)}
+html body.ui17 #app>.logoBox::after{content:"الإحصائية الشهرية\A نيابتا الأحمدي ومبارك الكبير";white-space:pre-line;align-self:stretch;border-top:1px solid #e3e8ef;padding-top:6px;color:#0e2a47;font-weight:700;font-size:13.5px;line-height:1.5;text-align:center}
+html body.ui17 #app>.tabs::before{display:none}
+html body.ui17 #app>.top{align-self:stretch;align-content:center}
+}
+</style>
 </body>
 </html><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM&#43;Plex&#43;Sans&#43;Arabic:wght@400;500;600;700&amp;display=swap">
 <style id="ui-theme-19">
