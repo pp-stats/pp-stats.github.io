@@ -182,7 +182,7 @@ tr.cur td{background:var(--cases-bg);font-weight:700}
 }
 </style>
 <style id="users-phone">
-@media screen and (min-width:701px) and (max-width:1439px){#main .usTbl th,#main .usTbl td{padding-inline:7px!important}}
+@media screen and (min-width:701px) and (max-width:1439px){#main .usTbl th,#main .usTbl td{padding-inline:5px!important}}
 #main .tblwrap.usTbl th:first-child,#main .tblwrap.usTbl td:first-child{position:static!important;box-shadow:none!important}
 @media screen and (max-width:700px){
   #main .tblwrap.usTbl{border:0!important;overflow:visible!important}
@@ -1552,13 +1552,63 @@ async function phReq(o){const r=await fetch(SYNC_URL.replace('pp-sync','pp-phone
 async function phLoad(){if(phoneBusy||!isMgr()||!SYNC_TOK||phReady())return;const me=st.me.id;phoneBusy=true;try{const j=await phReq({action:'list'});if(st.me&&st.me.id===me){phoneMap=j.phones||{};phoneFor=me;if(st.view==='users'){if(typing())pendingRender=true;else render();}}}catch(e){}finally{phoneBusy=false;}}
 function phForm(id){const d=$('#usDuty'),p=$('#usPhone');if(!d||!p||d.disabled)return null;const c=x=>normDigits(x.value).replace(/[\s\-+()]/g,''),v={duty:c(d),phone:c(p)},o=phOf({id});return v.duty===(o.duty||'')&&v.phone===(o.phone||'')?null:v;}
 async function phSave(uid,v){try{await phReq(Object.assign({action:'set',uid},v));if(phReady())phoneMap[uid]=v;return true;}catch(e){return false;}}
+/* إرسال بيانات الدخول بالواتساب (لمشرف النظام): الخادم يُنشئ رقماً مؤقتاً، ولا يفتح الحساب إلا بعد اختيار رقم جديد */
+const WA_SITE='https://pp-stats.github.io/';
+const OV_CSS='position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px';
+const BOX_CSS='background:#fff;border-radius:12px;padding:20px 22px;max-width:440px;width:100%;max-height:92vh;overflow:auto;box-shadow:0 10px 30px rgba(0,0,0,.3);direction:rtl;font-family:inherit';
+const INP_CSS='display:block;width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:8px;margin-top:6px;border:1px solid #cbd5e1;border-radius:8px';
+function waNum(n){n=normDigits(String(n||'')).replace(/\D/g,'').replace(/^00/,'');return n.length===8?'965'+n:n.length>=10?n:'';}
+function waText(u,code,t){return ['السلام عليكم '+u.name,'','بيانات الدخول إلى منصة الإحصائية الشهرية لنيابتي الأحمدي ومبارك الكبير الجزئية:','الرابط: '+WA_SITE,'اسم المستخدم: '+code].concat(t?['الرقم السري المؤقت: '+t.pass,'','عند أول دخول سيُطلب اختيار رقم سري جديد. الرقم المؤقت صالح '+t.days+' أيام.']:[],['','يرجى عدم مشاركة هذه البيانات مع أحد.']).join('\n');}
+function waDialog(u){
+  const code=fixedCode(u.id);
+  if(!code){fetchUsers();return flash('#usMsg','لم يُحمّل رمز الدخول بعد. حاول مرة أخرى بعد لحظات.',true);}
+  const ph=phOf(u),nums=[['الهاتف',ph.phone],['هاتف الخفارة',ph.duty]].filter(x=>waNum(x[1]));
+  const o=document.createElement('div');o.id='waDlg';o.style.cssText=OV_CSS;let busy=false;
+  o.innerHTML=`<div role="dialog" aria-label="إرسال بيانات الدخول بالواتساب" style="${BOX_CSS}">
+    <p style="margin:0 0 12px;font-weight:700;line-height:1.7">إرسال بيانات الدخول بالواتساب: ${esc(u.name)}</p>
+    <label style="display:block;margin-bottom:12px;font-weight:700">الإرسال إلى<select id="waTo" style="${INP_CSS}">${nums.map(x=>`<option value="${waNum(x[1])}">${x[0]}: ${esc(x[1])}</option>`).join('')}<option value="">اختيار جهة الاتصال من واتساب</option></select></label>
+    <div id="waStep"><div class="small" style="margin-bottom:12px;line-height:1.8">عند إنشاء الرقم المؤقت يتوقف الرقم السري الحالي لهذا المستخدم فوراً ويخرج من حسابه إن كان داخلاً، ثم يختار رقماً جديداً عند أول دخول.</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn primary" id="waTemp">إنشاء رقم مؤقت</button><button type="button" class="btn" id="waPlain">إرسال دون رقم سري</button><button type="button" class="btn" data-k="0">إلغاء</button></div></div>
+    <div id="waSend" hidden><div id="waPrev" style="white-space:pre-wrap;overflow-wrap:anywhere;background:#f1f5f9;border-radius:8px;padding:10px 12px;margin-bottom:14px;line-height:1.7;font-size:.92rem"></div>
+      <div style="display:flex;gap:8px"><a class="btn primary" id="waGo" target="_blank" rel="noopener noreferrer" style="text-decoration:none">فتح واتساب</a><button type="button" class="btn" data-k="0">إغلاق</button></div></div>
+    <div class="msg" id="waMsg" role="alert"></div></div>`;
+  const q=x=>o.querySelector(x);let txt='';
+  const link=()=>{q('#waGo').href='https://wa.me/'+q('#waTo').value+'?text='+encodeURIComponent(txt);};
+  const show=t=>{txt=waText(u,code,t);q('#waPrev').textContent=txt;q('#waStep').hidden=true;q('#waSend').hidden=false;link();q('#waGo').focus();};
+  const err=m=>{const e=q('#waMsg');e.textContent=m;e.className='msg show err';};
+  q('#waTo').onchange=link;q('#waPlain').onclick=()=>{if(!busy)show(null);};
+  q('#waTemp').onclick=async()=>{if(busy)return;busy=true;q('#waTemp').disabled=q('#waPlain').disabled=true;
+    try{const r=await fetch(SYNC_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'temppass',token:SYNC_TOK,uid:u.id})}),j=await r.json();
+      if(j&&j.ok===true&&/^\d{6,}$/.test(j.pass)){q('#waMsg').textContent='';q('#waMsg').className='msg';show(j);}
+      else err(j&&j.error==='auth'?'انتهت الجلسة. سجّل الدخول من جديد.':'لم يُنشأ الرقم المؤقت. حاول مرة أخرى.');
+    }catch(e){err('لم يتأكد إنشاء الرقم المؤقت. حاول مرة أخرى ليُنشأ رقم جديد.');}
+    busy=false;q('#waTemp').disabled=q('#waPlain').disabled=false;};
+  o.addEventListener('click',ev=>{if(!busy&&ev.target.closest('[data-k="0"]'))o.remove();});
+  document.body.appendChild(o);q('#waTo').focus();
+}
+/* أول دخول بالرقم المؤقت: اختيار رقم جديد قبل فتح الحساب */
+function askNewPass(tmp){return new Promise(res=>{
+  const o=document.createElement('div');o.id='npDlg';o.style.cssText=OV_CSS;
+  o.innerHTML=`<form role="dialog" aria-label="اختيار رقم سري جديد" style="${BOX_CSS}"><p style="margin:0 0 6px;font-weight:700;line-height:1.7">اختيار رقم سري جديد</p>
+    <div class="small" style="margin-bottom:12px;line-height:1.8">دخلت برقم مؤقت. يلزم اختيار رقم سري جديد للمتابعة، من 6 خانات على الأقل.</div>
+    <label style="display:block;margin-bottom:12px;font-weight:700">الرقم السري الجديد<input id="np1" type="password" autocomplete="new-password" style="${INP_CSS}"></label>
+    <label style="display:block;margin-bottom:12px;font-weight:700">تأكيد الرقم الجديد<input id="np2" type="password" autocomplete="new-password" style="${INP_CSS}"></label>
+    <div class="msg" id="npMsg" role="alert"></div>
+    <div style="display:flex;gap:8px;margin-top:12px"><button type="submit" class="btn primary">حفظ ودخول</button><button type="button" class="btn" data-k="0">إلغاء</button></div></form>`;
+  const q=x=>o.querySelector(x),bad=(m,i)=>{q('#npMsg').textContent=m;q('#npMsg').className='msg show err';q(i).focus();},done=v=>{o.remove();res(v);};
+  q('form').onsubmit=ev=>{ev.preventDefault();const a=normDigits(q('#np1').value).replace(/\s/g,''),b=normDigits(q('#np2').value).replace(/\s/g,'');
+    if(a.length<6)return bad('الرقم السري يجب أن يكون 6 خانات على الأقل.','#np1');
+    if(a===tmp)return bad('اختر رقماً مختلفاً عن الرقم المؤقت.','#np1');
+    if(a!==b)return bad('الرقمان غير متطابقين.','#np2');done(a);};
+  q('[data-k="0"]').onclick=()=>done(null);
+  document.body.appendChild(o);q('#np1').focus();});}
 function vUsers(){
   const e=st.editUser?userById(st.editUser):null; if(!phReady()) setTimeout(phLoad,0);
   const order={admin:0,manager:1,deputy:2,agent:3,staff:4};
   const list=db.users.slice().sort((a,b)=>order[a.role]-order[b.role]||a.name.localeCompare(b.name,'ar'));
   const canTouch=u=>u.role!=='admin'||st.me.role==='admin';
   const ADM=st.me.role==='admin', fresh=u=>!!(u.passAt&&!u.passSeen&&u.role!=='admin'&&u.role!=='manager'&&u.role!=='deputy');
-  const rows=list.map(u=>`<tr data-q="${esc(normName(u.name+' '+(ADM?fixedCode(u.id):'')))}"><td><b>${esc(u.name)}</b>${ADM&&fixedCode(u.id)?' <span dir="ltr" style="color:#17639b;font-weight:bold">('+esc(fixedCode(u.id))+')</span>':''}${u.sample?' <span class="small">(تجريبي)</span>':''}</td><td>${titleOf(u)}</td><td>${u.role==='agent'?'وكيل نيابة':u.role==='admin'?'مشرف النظام':isDetUser(u)?'الحبس الاحتياطي فقط':u.role==='staff'?'تسجيل أرقام القضايا وطباعة التقارير فقط':'متابعة وتعديل كامل'}</td><td>${isAgentUser(u)||u.role==='staff'?officeName(u.office):'—'}</td><td>${esc(u.clerk||'—')}</td><td class="n" dir="ltr">${esc(phOf(u).duty||'—')}</td><td class="n" dir="ltr">${esc(phOf(u).phone||'—')}</td>${ADM?`<td class="n" dir="ltr">${u.role==='manager'||u.role==='deputy'||u.role==='admin'?'—':'••••'}${fresh(u)?` <span class="pill rem">تغيّرت ${new Date(u.passAt).toLocaleDateString('ar-KW')}</span>`:''}</td>`:''}
+  const rows=list.map(u=>`<tr data-q="${esc(normName(u.name+' '+(ADM?fixedCode(u.id):'')))}"><td><b>${esc(u.name)}</b>${ADM&&fixedCode(u.id)?' <span dir="ltr" style="color:#17639b;font-weight:bold">('+esc(fixedCode(u.id))+')</span>':''}${u.sample?' <span class="small">(تجريبي)</span>':''}${ADM&&u.id!==st.me.id?`<div style="margin-top:6px"><button type="button" class="btn sm" data-act="waLogin" data-id="${u.id}" title="إرسال بيانات الدخول بالواتساب" style="color:#128c4a;border-color:#9fd8b8;white-space:nowrap;font-weight:600;padding-inline:8px">إرسال بالواتساب</button></div>`:''}</td><td>${titleOf(u)}</td><td>${u.role==='agent'?'وكيل نيابة':u.role==='admin'?'مشرف النظام':isDetUser(u)?'الحبس الاحتياطي فقط':u.role==='staff'?'تسجيل أرقام القضايا وطباعة التقارير فقط':'متابعة وتعديل كامل'}</td><td>${isAgentUser(u)||u.role==='staff'?officeName(u.office):'—'}</td><td>${esc(u.clerk||'—')}</td><td class="n" dir="ltr">${esc(phOf(u).duty||'—')}</td><td class="n" dir="ltr">${esc(phOf(u).phone||'—')}</td>${ADM?`<td class="n" dir="ltr">${u.role==='manager'||u.role==='deputy'||u.role==='admin'?'—':'••••'}${fresh(u)?` <span class="pill rem">تغيّرت ${new Date(u.passAt).toLocaleDateString('ar-KW')}</span>`:''}</td>`:''}
     <td class="c">${canTouch(u)?`<button type="button" class="btn sm" data-act="editUser" data-id="${u.id}">تعديل</button>`:''}
     ${canTouch(u)&&u.id!==st.me.id?` <button type="button" class="btn sm danger" data-act="delUser" data-id="${u.id}">حذف</button>`:''}</td></tr>`).join('');
   const ro=(v,cur)=>`<option value="${v}" ${cur===v?'selected':''}>${ROLES[v].name}</option>`;
@@ -1612,7 +1662,7 @@ function loginAccounts(){
 }
 
 function fixedCode(uid){const a=loginAccounts().find(a=>a.id===uid);return a?a.loginCode:'';}
-function renderLogin(){ phoneMap=null;phoneFor='';
+function renderLogin(){ phoneMap=null;phoneFor='';{const w=document.getElementById('waDlg');if(w)w.remove();}
   $('#lHint').textContent='';
 }function render(){
   try{const sc=document.getElementById('siteCredit');if(sc)sc.style.display=(st.me&&st.view==='report')?'none':'';}catch(e){}
@@ -1735,7 +1785,7 @@ function openCase(id,mode){
   const lock=!isMgr()&&oldDone(c);
   ['#cdAct','#cdDisp'].forEach(x=>{$(x).disabled=lock;});
   $('#cdAudit').textContent+=(c&&c.revs&&c.revs.length?` — عُدل عن التصرف ${c.revs.length} مرة`:'')+(lock?' — التصرف مسجّل في شهر سابق، والعدول عنه للإدارة فقط.':'');
-  $('#cdMsg').className='msg err';
+  $('#cdMsg').className='msg show err';
   $('#caseDlg').showModal();
   if(mode==='dispose')$('#cdDisp').focus();
 }
@@ -1994,6 +2044,7 @@ document.addEventListener('click',async e=>{
       if(!(await askOk('حذف هذه الإجازة؟'))) break;
       db.leaves=db.leaves.filter(x=>x.id!==id); tomb(id); saveDB(); render(); break;
     }
+    case 'waLogin': {const u=userById(id);if(u&&st.me.role==='admin')waDialog(u);break;}
     case 'editUser': st.editUser=id; render(); break;
     case 'cancelUser': st.editUser=null; render(); break;
     case 'saveUser': {
@@ -2047,7 +2098,7 @@ $('#loginForm').onsubmit=async e=>{
   e.preventDefault();
 const code=$('#lUser').value.trim().toLowerCase();
 if(!/^pp[1-9][0-9]*$/.test(code))return flash('#lMsg','يرجى إدخال رمز الدخول الصحيح.',true);
-const p=normDigits($('#lPass').value);  let lr;try{flash('#lMsg','جارٍ التحقق...');const r=await fetch(SYNC_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'login',code,pass:p,dev:navigator.userAgent})});lr=await r.json();}catch(err){return flash('#lMsg','تعذّر الاتصال بالخادم، تأكد من الإنترنت وحاول مرة أخرى.',true);}if(!lr||!lr.token)return flash('#lMsg',lr&&lr.error==='locked'?'محاولات خاطئة كثيرة، حاول بعد ربع ساعة.':'الرقم السري غير صحيح.',true);SYNC_TOK=lr.token;try{sessionStorage.setItem('am_tok',lr.token);}catch(e){}if(lr.db&&lr.db.v===2){syncPulling=true;try{mergeIn(lr.db);}finally{syncPulling=false;}}const u=userById(lr.uid);if(!u)return flash('#lMsg','تعذّر العثور على المستخدم.',true);
+const p=normDigits($('#lPass').value);  let lr;try{flash('#lMsg','جارٍ التحقق...');const r=await fetch(SYNC_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'login',code,pass:p,dev:navigator.userAgent})});lr=await r.json();if(lr&&lr.error==='mustchange'){flash('#lMsg','');const np=await askNewPass(p);if(!np){$('#lPass').value='';return flash('#lMsg','لم يكتمل الدخول. يلزم اختيار رقم سري جديد.',true);}flash('#lMsg','جارٍ التحقق...');const r2=await fetch(SYNC_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'login',code,pass:p,newPass:np,dev:navigator.userAgent})});lr=await r2.json();}if(lr&&lr.error==='expired')return flash('#lMsg','انتهت صلاحية الرقم المؤقت. اطلب رقماً جديداً من مشرف النظام.',true);}catch(err){return flash('#lMsg','تعذّر الاتصال بالخادم، تأكد من الإنترنت وحاول مرة أخرى.',true);}if(!lr||!lr.token)return flash('#lMsg',lr&&lr.error==='locked'?'محاولات خاطئة كثيرة، حاول بعد ربع ساعة.':'الرقم السري غير صحيح.',true);SYNC_TOK=lr.token;try{sessionStorage.setItem('am_tok',lr.token);}catch(e){}if(lr.db&&lr.db.v===2){syncPulling=true;try{mergeIn(lr.db);}finally{syncPulling=false;}}const u=userById(lr.uid);if(!u)return flash('#lMsg','تعذّر العثور على المستخدم.',true);
    
   $('#lMsg').className='msg'; $('#lPass').value='';
   st.me=u; st.uid='all'; st.view='summary';
