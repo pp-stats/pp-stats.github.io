@@ -2551,6 +2551,62 @@ html body.ui17 #app>.top{align-self:stretch;align-content:center}
   sync();
 })();
 </script>
+<script id="scope-combo">
+/* نطاق الإحصائية: اختيار من القائمة أو كتابة الاسم. القائمة الأصلية باقية مخفية وهي التي يقرؤها البرنامج */
+(function(){
+  var S=document.getElementById('fUid'),W=document.getElementById('fUidWrap'),M=document.getElementById('main');
+  if(!S||!W||!M)return;
+  var css=document.createElement('style');
+  css.textContent='#fUidWrap{position:relative}#fUidWrap>select#fUid{display:none}'+
+    '#filters #fCombo{width:100%;min-width:260px;height:44px;box-sizing:border-box;padding:0 14px 0 32px;border:1px solid #d0d7e1;border-radius:10px;background:#fff url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'12\' height=\'8\'%3E%3Cpath d=\'M1 1l5 5 5-5\' fill=\'none\' stroke=\'%23475467\' stroke-width=\'1.6\'/%3E%3C/svg%3E") no-repeat left 12px center;color:#101828;font:inherit;text-overflow:ellipsis}'+
+    '#fList{position:absolute;top:100%;inset-inline:0;z-index:60;margin:4px 0 0;padding:4px;list-style:none;max-height:320px;overflow:auto;background:#fff;border:1px solid #d0d7e1;border-radius:10px;box-shadow:0 12px 28px rgba(14,42,71,.18);font-weight:400}'+
+    '#fList[hidden]{display:none}#fList li{padding:9px 10px;border-radius:7px;cursor:pointer;color:#101828;line-height:1.5}'+
+    '#fList li[aria-selected="true"]{font-weight:700}#fList li.on{background:#e9f0f8}#fList li.none{color:#667085;cursor:default}';
+  document.head.appendChild(css);
+  var I=document.createElement('input'),U=document.createElement('ul');
+  I.id='fCombo';I.type='text';I.autocomplete='off';I.setAttribute('role','combobox');I.setAttribute('aria-expanded','false');I.setAttribute('aria-controls','fList');
+  U.id='fList';U.hidden=true;U.setAttribute('role','listbox');
+  W.appendChild(I);W.appendChild(U);W.htmlFor='fCombo';
+  var items=[],at=-1;
+  function norm(t){return String(t||'').replace(/[\u064B-\u0652\u0640]/g,'').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/\s+/g,' ').replace(/عبد /g,'عبد').trim();}
+  function current(){var o=S.options[S.selectedIndex];return o?o.textContent:'';}
+  function show(){if(U.hidden)I.value=current();}
+  function mark(i){at=i;items.forEach(function(li,n){li.classList.toggle('on',n===i);});if(items[i]){items[i].scrollIntoView({block:'nearest'});I.setAttribute('aria-activedescendant',items[i].id);}}
+  function list(q){
+    var words=norm(q).split(' ').filter(Boolean);U.textContent='';items=[];
+    Array.prototype.forEach.call(S.options,function(o,n){
+      var t=norm(o.textContent);if(!words.every(function(w){return t.indexOf(w)>=0;}))return;
+      var li=document.createElement('li');li.id='fOpt'+n;li.setAttribute('role','option');li.setAttribute('aria-selected',String(n===S.selectedIndex));li.textContent=o.textContent;li.dataset.v=o.value;
+      U.appendChild(li);items.push(li);
+    });
+    if(!items.length){var none=document.createElement('li');none.className='none';none.textContent='لا يوجد اسم مطابق';U.appendChild(none);}
+    U.hidden=false;I.setAttribute('aria-expanded','true');
+    var sel=items.findIndex(function(li){return li.getAttribute('aria-selected')==='true';});
+    mark(words.length?0:sel);
+  }
+  function close(){U.hidden=true;I.setAttribute('aria-expanded','false');I.removeAttribute('aria-activedescendant');I.value=current();}
+  function pick(li){
+    if(!li||li.className.indexOf('none')>=0)return;
+    var changed=S.value!==li.dataset.v;S.value=li.dataset.v;close();I.blur();
+    if(changed){S.dispatchEvent(new Event('input',{bubbles:true}));S.dispatchEvent(new Event('change',{bubbles:true}));}
+  }
+  I.addEventListener('focus',function(){I.select();list('');});
+  I.addEventListener('click',function(){if(U.hidden){I.select();list('');}});
+  I.addEventListener('input',function(){list(I.value);});
+  I.addEventListener('blur',close);
+  I.addEventListener('keydown',function(e){
+    if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();if(U.hidden){list('');return;}if(items.length)mark((at+(e.key==='ArrowDown'?1:items.length-1))%items.length);}
+    else if(e.key==='Enter'){e.preventDefault();if(!U.hidden)pick(items[at]);}
+    else if(e.key==='Escape'){e.preventDefault();close();}
+  });
+  U.addEventListener('mousedown',function(e){e.preventDefault();});
+  U.addEventListener('click',function(e){e.preventDefault();pick(e.target.closest('li'));});
+  S.addEventListener('change',show);
+  new MutationObserver(show).observe(S,{childList:true});
+  new MutationObserver(show).observe(M,{childList:true});
+  show();
+})();
+</script>
 </body>
 </html><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM&#43;Plex&#43;Sans&#43;Arabic:wght@400;500;600;700&amp;display=swap">
 <style id="ui-theme-19">
