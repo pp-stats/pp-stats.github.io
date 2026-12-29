@@ -181,6 +181,21 @@ tr.cur td{background:var(--cases-bg);font-weight:700}
   .pscroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
 }
 </style>
+<style id="users-phone">
+#main .tblwrap.usTbl th:first-child,#main .tblwrap.usTbl td:first-child{position:static!important;box-shadow:none!important}
+@media screen and (max-width:700px){
+  #main .tblwrap.usTbl{border:0!important;overflow:visible!important}
+  #main .usTbl table,#main .usTbl tbody{display:block;width:100%;border:0!important;background:none}
+  #main .usTbl thead{display:none}
+  #main .usTbl tr:not([hidden]){display:block;border:1px solid #d9e1ea;border-radius:12px;background:#fff;padding:10px 12px;margin-top:10px}
+  #main .usTbl tbody td{direction:rtl;display:flex!important;justify-content:space-between;align-items:center;gap:12px;white-space:normal!important;text-align:start!important;padding:4px 0!important;border:0!important;background:none!important}
+  #main .usTbl tbody td::before{content:attr(data-l);color:#667085;font-size:.82rem;font-weight:400;flex:0 0 auto}
+  #main .usTbl tbody td:first-child{display:block!important;font-size:1.05rem;padding-bottom:8px!important;border-bottom:1px solid #eef1f4!important}
+  #main .usTbl tbody td:first-child::before{content:none}
+  #main .usTbl tbody td:last-child{justify-content:flex-start;padding-top:8px!important}
+  #main .usTbl tbody td:last-child::before{content:none}
+}
+</style>
 </head>
 <body>
 
@@ -1558,7 +1573,7 @@ function vUsers(){
     <section class="card"><h3>المستخدمون</h3>
       <div class="row"><label>بحث عن مستخدم<input id="usQ" type="search" autocomplete="off" placeholder="اكتب الاسم${ADM?' أو رمز الدخول':''}" value="${esc(st.usQ||'')}"></label></div>
       <div class="small" id="usNone" hidden>لا يوجد مستخدم بهذا الاسم.</div>
-      <div class="tblwrap"><table><thead><tr><th>الاسم</th><th>المسمى في الكتب الرسمية</th><th>الصلاحية في المنصة</th><th>النيابة</th><th>أمين سر التحقيق</th>${ADM?'<th>كلمة السر</th>':''}<th></th></tr></thead><tbody>${rows}</tbody></table></div>
+      <div class="tblwrap usTbl"><table><thead><tr><th>الاسم</th><th>المسمى في الكتب الرسمية</th><th>الصلاحية في المنصة</th><th>النيابة</th><th>أمين سر التحقيق</th>${ADM?'<th>كلمة السر</th>':''}<th></th></tr></thead><tbody>${rows}</tbody></table></div>
       ${ADM&&list.some(fresh)?'<div class="actions"><button type="button" class="btn" data-act="passSeen">تم الاطلاع على التغييرات</button></div>':''}
     </section>
     ${backupCard()}</div>`;
@@ -1651,6 +1666,7 @@ function bindView(){
   if(s)s.onchange=()=>{st.cf.status=s.value;render();};
   if(k)k.onchange=()=>{st.cf.kind=k.value;render();};
   if(q)q.oninput=()=>{st.cf.q=q.value;const pos=q.selectionStart;render();const n=$('#cfQ');if(n){n.focus();try{n.setSelectionRange(pos,pos);}catch(e){}}};
+  {const t=$('.usTbl table');if(t){const h=[...t.querySelectorAll('thead th')].map(x=>x.textContent);t.querySelectorAll('tbody tr').forEach(tr=>[...tr.children].forEach((td,i)=>{td.dataset.l=h[i]||'';}));}}
   const uq=$('#usQ');
   if(uq){uq.oninput=()=>{st.usQ=uq.value;filterUsers();};filterUsers();}
   const imp=$('#importFile');
