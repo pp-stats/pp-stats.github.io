@@ -182,6 +182,7 @@ tr.cur td{background:var(--cases-bg);font-weight:700}
 }
 </style>
 <style id="users-phone">
+@media screen and (min-width:701px) and (max-width:1439px){#main .usTbl th,#main .usTbl td{padding-inline:7px!important}}
 #main .tblwrap.usTbl th:first-child,#main .tblwrap.usTbl td:first-child{position:static!important;box-shadow:none!important}
 @media screen and (max-width:700px){
   #main .tblwrap.usTbl{border:0!important;overflow:visible!important}
@@ -1543,13 +1544,21 @@ function views(){
   const V0=viewsA(); try{ const lg=V0.filter(v=>v[0]==='log'); const n=0;
   return [...(!canApprove()?[]:[['dist','توزيع القضايا'+(n?` (${n})`:'')]]),...V0.filter(v=>v[0]!=='log'),...(isDetStaff()&&detOn()?[]:[['leave','الإجازات']]),...lg]; }catch(e){ return V0; }
 }
+/* هواتف المستخدمين: تُقرأ وتُحفظ عبر pp-phones للمشرف والمدير ونائبه فقط، ولا تدخل في بيانات المزامنة */
+let phoneMap=null,phoneFor='',phoneBusy=false;
+const phReady=()=>!!st.me&&phoneFor===st.me.id&&!!phoneMap;
+const phOf=u=>(phReady()&&u&&phoneMap[u.id])||{};
+async function phReq(o){const r=await fetch(SYNC_URL.replace('pp-sync','pp-phones'),{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({token:SYNC_TOK},o))});const j=await r.json();if(!r.ok||!j||j.error)throw new Error((j&&j.error)||'net');return j;}
+async function phLoad(){if(phoneBusy||!isMgr()||!SYNC_TOK||phReady())return;const me=st.me.id;phoneBusy=true;try{const j=await phReq({action:'list'});if(st.me&&st.me.id===me){phoneMap=j.phones||{};phoneFor=me;if(st.view==='users'){if(typing())pendingRender=true;else render();}}}catch(e){}finally{phoneBusy=false;}}
+function phForm(id){const d=$('#usDuty'),p=$('#usPhone');if(!d||!p||d.disabled)return null;const c=x=>normDigits(x.value).replace(/[\s\-+()]/g,''),v={duty:c(d),phone:c(p)},o=phOf({id});return v.duty===(o.duty||'')&&v.phone===(o.phone||'')?null:v;}
+async function phSave(uid,v){try{await phReq(Object.assign({action:'set',uid},v));if(phReady())phoneMap[uid]=v;return true;}catch(e){return false;}}
 function vUsers(){
-  const e=st.editUser?userById(st.editUser):null;
+  const e=st.editUser?userById(st.editUser):null; if(!phReady()) setTimeout(phLoad,0);
   const order={admin:0,manager:1,deputy:2,agent:3,staff:4};
   const list=db.users.slice().sort((a,b)=>order[a.role]-order[b.role]||a.name.localeCompare(b.name,'ar'));
   const canTouch=u=>u.role!=='admin'||st.me.role==='admin';
   const ADM=st.me.role==='admin', fresh=u=>!!(u.passAt&&!u.passSeen&&u.role!=='admin'&&u.role!=='manager'&&u.role!=='deputy');
-  const rows=list.map(u=>`<tr data-q="${esc(normName(u.name+' '+(ADM?fixedCode(u.id):'')))}"><td><b>${esc(u.name)}</b>${ADM&&fixedCode(u.id)?' <span dir="ltr" style="color:#17639b;font-weight:bold">('+esc(fixedCode(u.id))+')</span>':''}${u.sample?' <span class="small">(تجريبي)</span>':''}</td><td>${titleOf(u)}</td><td>${u.role==='agent'?'وكيل نيابة':u.role==='admin'?'مشرف النظام':isDetUser(u)?'الحبس الاحتياطي فقط':u.role==='staff'?'تسجيل أرقام القضايا وطباعة التقارير فقط':'متابعة وتعديل كامل'}</td><td>${isAgentUser(u)||u.role==='staff'?officeName(u.office):'—'}</td><td>${esc(u.clerk||'—')}</td>${ADM?`<td class="n" dir="ltr">${u.role==='manager'||u.role==='deputy'||u.role==='admin'?'—':'••••'}${fresh(u)?` <span class="pill rem">تغيّرت ${new Date(u.passAt).toLocaleDateString('ar-KW')}</span>`:''}</td>`:''}
+  const rows=list.map(u=>`<tr data-q="${esc(normName(u.name+' '+(ADM?fixedCode(u.id):'')))}"><td><b>${esc(u.name)}</b>${ADM&&fixedCode(u.id)?' <span dir="ltr" style="color:#17639b;font-weight:bold">('+esc(fixedCode(u.id))+')</span>':''}${u.sample?' <span class="small">(تجريبي)</span>':''}</td><td>${titleOf(u)}</td><td>${u.role==='agent'?'وكيل نيابة':u.role==='admin'?'مشرف النظام':isDetUser(u)?'الحبس الاحتياطي فقط':u.role==='staff'?'تسجيل أرقام القضايا وطباعة التقارير فقط':'متابعة وتعديل كامل'}</td><td>${isAgentUser(u)||u.role==='staff'?officeName(u.office):'—'}</td><td>${esc(u.clerk||'—')}</td><td class="n" dir="ltr">${esc(phOf(u).duty||'—')}</td><td class="n" dir="ltr">${esc(phOf(u).phone||'—')}</td>${ADM?`<td class="n" dir="ltr">${u.role==='manager'||u.role==='deputy'||u.role==='admin'?'—':'••••'}${fresh(u)?` <span class="pill rem">تغيّرت ${new Date(u.passAt).toLocaleDateString('ar-KW')}</span>`:''}</td>`:''}
     <td class="c">${canTouch(u)?`<button type="button" class="btn sm" data-act="editUser" data-id="${u.id}">تعديل</button>`:''}
     ${canTouch(u)&&u.id!==st.me.id?` <button type="button" class="btn sm danger" data-act="delUser" data-id="${u.id}">حذف</button>`:''}</td></tr>`).join('');
   const ro=(v,cur)=>`<option value="${v}" ${cur===v?'selected':''}>${ROLES[v].name}</option>`;
@@ -1565,7 +1574,7 @@ function vUsers(){
       <div class="row">
         <label>أمين سر التحقيق (للوكيل)<input id="usClerk" value="${esc(e?e.clerk:'')}"></label>
         <label style="flex-direction:row;align-items:center;gap:8px;flex:1 1 260px;color:var(--ink)"><input type="checkbox" id="usAgent" style="width:auto" ${e&&e.agent?'checked':''}>وكيل نيابة أيضاً (له قضايا وإحصائية باسمه)</label>
-        <label>الرقم السري<input id="usPass" type="text" value="" autocomplete="off"></label>
+        <label>هاتف الخفارة<input id="usDuty" type="tel" dir="ltr" inputmode="numeric" maxlength="20" autocomplete="off" value="${esc(phOf(e).duty||'')}" ${phReady()?'':'disabled placeholder="جارٍ التحميل…"'}></label><label>الهاتف<input id="usPhone" type="tel" dir="ltr" inputmode="numeric" maxlength="20" autocomplete="off" value="${esc(phOf(e).phone||'')}" ${phReady()?'':'disabled placeholder="جارٍ التحميل…"'}></label><label>الرقم السري<input id="usPass" type="text" value="" autocomplete="off"></label>
       </div>
       <div class="actions"><button type="button" class="btn primary" data-act="saveUser">${e?'حفظ التعديل':'إضافة المستخدم'}</button>${e?'<button type="button" class="btn" data-act="cancelUser">إلغاء</button>':''}</div>
       <div class="msg" id="usMsg"></div>
@@ -1573,7 +1582,7 @@ function vUsers(){
     <section class="card"><h3>المستخدمون</h3>
       <div class="row"><label>بحث عن مستخدم<input id="usQ" type="search" autocomplete="off" placeholder="اكتب الاسم${ADM?' أو رمز الدخول':''}" value="${esc(st.usQ||'')}"></label></div>
       <div class="small" id="usNone" hidden>لا يوجد مستخدم بهذا الاسم.</div>
-      <div class="tblwrap usTbl"><table><thead><tr><th>الاسم</th><th>المسمى في الكتب الرسمية</th><th>الصلاحية في المنصة</th><th>النيابة</th><th>أمين سر التحقيق</th>${ADM?'<th>كلمة السر</th>':''}<th></th></tr></thead><tbody>${rows}</tbody></table></div>
+      <div class="tblwrap usTbl"><table><thead><tr><th>الاسم</th><th>المسمى في الكتب الرسمية</th><th>الصلاحية في المنصة</th><th>النيابة</th><th>أمين سر التحقيق</th><th>هاتف الخفارة</th><th>الهاتف</th>${ADM?'<th>كلمة السر</th>':''}<th></th></tr></thead><tbody>${rows}</tbody></table></div>
       ${ADM&&list.some(fresh)?'<div class="actions"><button type="button" class="btn" data-act="passSeen">تم الاطلاع على التغييرات</button></div>':''}
     </section>
     ${backupCard()}</div>`;
@@ -1603,7 +1612,7 @@ function loginAccounts(){
 }
 
 function fixedCode(uid){const a=loginAccounts().find(a=>a.id===uid);return a?a.loginCode:'';}
-function renderLogin(){
+function renderLogin(){ phoneMap=null;phoneFor='';
   $('#lHint').textContent='';
 }function render(){
   try{const sc=document.getElementById('siteCredit');if(sc)sc.style.display=(st.me&&st.view==='report')?'none':'';}catch(e){}
@@ -1994,9 +2003,12 @@ document.addEventListener('click',async e=>{
       if(db.users.some(u=>u.name===name&&u.id!==st.editUser)) return flash('#usMsg','يوجد مستخدم بالاسم نفسه.',true);
       const isAg=role==='agent'||(role!=='staff'&&$('#usAgent').checked);
       const data={name,role,det:rv==='detstaff',agent:role!=='agent'&&role!=='staff'&&$('#usAgent').checked,office:isAg?'both':$('#usOffice').value,clerk:$('#usClerk').value.trim(),u:Date.now()};
-      const tgt=st.editUser||newId();if(st.editUser){const u=userById(st.editUser);if(pass&&u.id!==st.me.id){data.passAt=Date.now();data.passSeen=st.me.role==='admin';}Object.assign(u,data);if(u.id===st.me.id)st.me=u;}
+      const wasNew=!st.editUser, tgt=st.editUser||newId(), phs=phForm(tgt); if(phs&&!(/^\d{0,15}$/.test(phs.duty)&&/^\d{0,15}$/.test(phs.phone))) return flash('#usMsg','رقم الهاتف غير صحيح: أرقام فقط.',true);if(st.editUser){const u=userById(st.editUser);if(pass&&u.id!==st.me.id){data.passAt=Date.now();data.passSeen=st.me.role==='admin';}Object.assign(u,data);if(u.id===st.me.id)st.me=u;}
       else db.users.push(Object.assign({id:tgt},data));
-      st.editUser=null; saveDB(); render(); if(pass) await setPassSrv(tgt,pass,'#usMsg'); else flash('#usMsg','تم الحفظ.'); break;
+      let phOk=true; if(phs&&!wasNew) phOk=await phSave(tgt,phs);
+        st.editUser=null; saveDB(); render(); let psOk=true; if(pass) psOk=await setPassSrv(tgt,pass,'#usMsg'); else flash('#usMsg','تم الحفظ.');
+        if(phs&&wasNew&&psOk){phOk=await phSave(tgt,phs);if(phOk){render();flash('#usMsg','تم حفظ البيانات والرقم السري والهاتف.');}}
+        if(!phOk&&psOk&&st.me) flash('#usMsg','حُفظت البيانات، وتعذّر حفظ الهاتف. أعد المحاولة من «تعديل».',true); break;
     }
     case 'delUser': {
       const u=userById(id); if(!u||u.id===st.me.id) break;
