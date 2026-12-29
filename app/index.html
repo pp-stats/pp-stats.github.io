@@ -2500,12 +2500,12 @@ html body.ui17 #app>.top{align-self:stretch;align-content:center}
 }
 </style>
 <script id="agent-search">
-/* متابعة الوكلاء: خانة بحث بالأعلى تُظهر وكيلًا معينًا (عرض فقط، لا تغيّر البيانات ولا المجاميع) */
+/* متابعة الوكلاء وتوزيع القضايا: خانة بحث بالأعلى تُظهر وكيلًا معينًا (عرض فقط، لا تغيّر البيانات ولا المجاميع) */
 (function(){
   var F=document.getElementById('filters'),M=document.getElementById('main');
   if(!F||!M)return;
   var css=document.createElement('style');
-  css.textContent='#agFindWrap[hidden]{display:none!important}#filters #agFind{min-width:260px;height:44px;box-sizing:border-box;padding:0 14px;border:1px solid #d0d7e1;border-radius:10px;background:#fff;color:#101828;font:inherit}@media screen{#main tr.agoff{display:none}}@media print{#main tr.agnone{display:none}}';
+  css.textContent='#filters.agonly>:not(#agFindWrap){display:none!important}#agFindWrap[hidden]{display:none!important}#filters #agFind{min-width:260px;height:44px;box-sizing:border-box;padding:0 14px;border:1px solid #d0d7e1;border-radius:10px;background:#fff;color:#101828;font:inherit}@media screen{#main tr.agoff{display:none}}@media print{#main tr.agnone{display:none}}';
   document.head.appendChild(css);
   var W=document.createElement('label');
   W.id='agFindWrap';W.hidden=true;
@@ -2513,25 +2513,38 @@ html body.ui17 #app>.top{align-self:stretch;align-content:center}
   F.insertBefore(W,document.getElementById('scope'));
   var I=W.querySelector('input');
   function norm(t){return String(t||'').replace(/[\u064B-\u0652\u0640]/g,'').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/\s+/g,' ').replace(/عبد /g,'عبد').trim();}
+  var last='';
+  function kind(){return M.querySelector('.dsboard-card')?'dist':M.querySelector('button[data-act="openGen"]')?'mon':'';}
+  function filter(body,nameOf,span,msg,q){
+    var shown=0,total=0,old=body.querySelector('tr.agnone');
+    if(old)old.remove();
+    body.querySelectorAll('tr').forEach(function(r){
+      var n=nameOf(r);if(n===null)return;
+      n=norm(n);var ok=q.every(function(w){return n.indexOf(w)>=0;});
+      r.classList.toggle('agoff',!ok);total++;if(ok)shown++;
+    });
+    if(q.length&&total&&!shown){var tr=body.insertRow(0);tr.className='agnone';var c=tr.insertCell();c.colSpan=span;c.className='c';c.style.padding='14px';c.textContent=msg;}
+  }
   function apply(){
-    var q=norm(I.value).split(' ').filter(Boolean);
+    var q=norm(I.value).split(' ').filter(Boolean),k=kind();
     M.querySelectorAll('table').forEach(function(t){
-      if(!t.querySelector('button[data-act="openReport"],button[data-act="openGen"]'))return;
-      var shown=0,body=t.tBodies[0],old=body.querySelector('tr.agnone');
-      if(old)old.remove();
-      body.querySelectorAll('tr').forEach(function(r){
-        if(!r.querySelector('button[data-act="openReport"]'))return;
-        var name=norm(r.cells[0].textContent),ok=q.every(function(w){return name.indexOf(w)>=0;});
-        r.classList.toggle('agoff',!ok);if(ok)shown++;
-      });
-      if(q.length&&!shown){var n=body.insertRow(0);n.className='agnone';var c=n.insertCell();c.colSpan=14;c.className='c';c.style.padding='14px';c.textContent='لا يوجد وكيل بهذا الاسم في هذه النيابة.';}
+      var body=t.tBodies[0];if(!body)return;
+      if(k==='mon'&&t.querySelector('button[data-act="openGen"]'))
+        filter(body,function(r){return r.querySelector('button[data-act="openReport"]')?r.cells[0].textContent:null;},14,'لا يوجد وكيل بهذا الاسم في هذه النيابة.',q);
+      else if(k==='dist'&&t.closest('.dsgrid'))
+        filter(body,function(r){var h=r.querySelector('th.dsn');return h?h.textContent:null;},t.tHead.rows[0].cells.length,'لا يوجد وكيل بهذا الاسم.',q);
+      else if(k==='dist')
+        filter(body,function(r){return r.cells.length===7&&r.cells[2].firstChild?r.cells[2].firstChild.textContent:null;},7,'لا توجد قضايا موزّعة على وكيل بهذا الاسم.',q);
     });
   }
   function sync(){
-    var on=!!M.querySelector('button[data-act="openGen"]');
-    W.hidden=!on;
-    if(!on)I.value='';
-    else apply();
+    var k=kind();
+    if(k!==last){I.value='';last=k;}
+    W.hidden=!k;
+    /* صفحة التوزيع تخفي شريط التصفية: نظهره بخانة البحث وحدها */
+    if(k==='dist'&&F.hidden){F.classList.add('agonly');F.hidden=false;}
+    else if(k!=='dist')F.classList.remove('agonly');
+    if(k)apply();
   }
   I.addEventListener('input',apply);
   new MutationObserver(sync).observe(M,{childList:true});
