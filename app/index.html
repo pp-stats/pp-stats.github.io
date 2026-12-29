@@ -2175,7 +2175,151 @@ if(SYNC_URL){
 })();
 })();
 </script>
-<script>(function(){function fit(){var h=document.getElementById('reportPages'),p=h&&h.parentElement;if(!p)return;h.style.transform='';h.style.transformOrigin='';h.style.margin='';h.style.zoom='';if(!window.matchMedia('(max-width: 900px)').matches)return;var cs=getComputedStyle(p),w=h.offsetWidth,H=h.offsetHeight,a=p.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight);if(w>0&&a>0&&a<w){var s=a/w;h.style.transformOrigin='top right';h.style.transform='scale('+s+')';h.style.marginRight='0px';h.style.marginLeft=(a-w)+'px';h.style.marginBottom=(-H*(1-s))+'px';}}var q=0;function sch(){if(q)return;q=requestAnimationFrame(function(){q=0;fit();});}window.addEventListener('resize',sch);var m=document.getElementById('main');if(m)new MutationObserver(sch).observe(m,{childList:true});sch();})();</script></body>
+<script>(function(){function fit(){var h=document.getElementById('reportPages'),p=h&&h.parentElement;if(!p)return;h.style.transform='';h.style.transformOrigin='';h.style.margin='';h.style.zoom='';if(!window.matchMedia('(max-width: 900px)').matches)return;var cs=getComputedStyle(p),w=h.offsetWidth,H=h.offsetHeight,a=p.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight);if(w>0&&a>0&&a<w){var s=a/w;h.style.transformOrigin='top right';h.style.transform='scale('+s+')';h.style.marginRight='0px';h.style.marginLeft=(a-w)+'px';h.style.marginBottom=(-H*(1-s))+'px';}}var q=0;function sch(){if(q)return;q=requestAnimationFrame(function(){q=0;fit();});}window.addEventListener('resize',sch);var m=document.getElementById('main');if(m)new MutationObserver(sch).observe(m,{childList:true});sch();})();</script><script id="phone-recovery">
+/* استعادة الدخول بالهاتف: «نسيت» في شاشة الدخول، و«هاتف الاستعادة» بعد الدخول */
+(function(){
+  var API='https://jgixprtvqodrhmawlzef.supabase.co/functions/v1/pp-phone';
+  var TEXT={pass:'الرقم السري غير صحيح.',wrong:'الرمز غير صحيح.',locked:'محاولات كثيرة. حاول بعد 15 دقيقة.',expired:'انتهت صلاحية الرمز. ابدأ من جديد.',scan_first:'امسح الرمز بهاتفك أولًا.',
+    mismatch:'الرقم غير مطابق، فأُلغي التسجيل. ابدأ من جديد.',weak:'الرقم السري 6 خانات على الأقل.',net:'تعذّر الاتصال. تأكد من الإنترنت.',auth:'انتهت الجلسة. سجّل الدخول من جديد.',
+    exists:'يوجد هاتف مسجَّل لهذا الحساب. ألغِه أولًا.',unregistered:'هذا الهاتف غير مسجَّل أو أُلغي تسجيله.',busy:'الخدمة مزدحمة. حاول بعد دقائق.',denied:'هذا الإجراء لمشرف الموقع.'};
+  function err(c){return TEXT[c]||'حدث خطأ. أعد المحاولة.';}
+  function $(s,r){return (r||document).querySelector(s);}
+  function el(tag,text,cls){var e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e;}
+  function tok(){try{return sessionStorage.getItem('am_tok')||'';}catch(e){return '';}}
+  function call(b){b.ua=navigator.userAgent;return fetch(API,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(b)}).then(function(r){return r.json();}).catch(function(){return {error:'net'};});}
+  function when(s){return s?new Date(s).toLocaleString('ar-KW-u-nu-latn',{dateStyle:'short',timeStyle:'short'}):'';}
+
+  var st=document.createElement('style');
+  st.textContent='#phDlg{position:fixed;inset:0;background:rgba(14,42,71,.6);z-index:9000;display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:24px 12px}'+
+    '#phDlg .box{background:#fff;color:#101828;border-radius:14px;width:100%;max-width:420px;padding:18px;direction:rtl;text-align:right}'+
+    '#phDlg h3{margin:0 0 10px;text-align:center;color:#0e2a47}#phDlg p{margin:0 0 10px;text-align:center}'+
+    '#phDlg label{display:block;margin-bottom:10px}#phDlg input{display:block;width:100%;box-sizing:border-box;margin-top:4px;padding:11px;border:1px solid #cfd6e0;border-radius:10px;font:inherit}'+
+    '#phDlg button{width:100%;justify-content:center;margin-top:8px}#phDlg .qr{width:230px;margin:0 auto 8px}#phDlg .qr svg{display:block;width:100%;height:auto}'+
+    '#phDlg .row2{border-top:1px solid #e3e8ef;padding:10px 0}#phDlg .row2 button{width:auto;margin:6px 0 0 8px}#phDlg .note{color:#b42318;min-height:1.4em;margin-top:8px}#phDlg .note.ok{color:#067647}'+
+    '@media print{#phDlg{display:none!important}}';
+  document.head.appendChild(st);
+
+  var box=null;
+  function close(){var d=$('#phDlg');if(d)d.remove();box=null;}
+  function open(title){
+    close();
+    var d=el('div');d.id='phDlg';d.setAttribute('role','dialog');d.setAttribute('aria-modal','true');
+    box=el('div',null,'box');d.appendChild(box);document.body.appendChild(d);
+    var h=el('h3',title);box.appendChild(h);
+    var body=el('div');box.appendChild(body);
+    var note=el('p',null,'note');box.appendChild(note);
+    var x=el('button','إغلاق','btn');x.type='button';x.onclick=close;box.appendChild(x);
+    return {body:body,say:function(t,ok){note.textContent=t||'';note.className='note'+(ok?' ok':'');}};
+  }
+  function btn(parent,label,cls,fn){var b=el('button',label,'btn'+(cls?' '+cls:''));b.type='button';b.onclick=function(){if(b.disabled)return;b.disabled=true;Promise.resolve(fn()).then(function(){b.disabled=false;},function(){b.disabled=false;});};parent.appendChild(b);return b;}
+  function field(parent,label,type,attrs){var l=el('label',label),i=el('input');i.type=type;for(var k in attrs||{})i.setAttribute(k,attrs[k]);l.appendChild(i);parent.appendChild(l);return i;}
+  function qrImg(parent,svg){var q=el('div',null,'qr');q.innerHTML=svg;parent.appendChild(q);}
+
+  /* ---------- نسيت (قبل الدخول) ---------- */
+  function forgot(){
+    var w=open('استعادة الدخول');
+    w.say('جاري تجهيز الرمز...',true);
+    call({action:'forgot'}).then(function(r){
+      if(r.error){w.say(err(r.error));return;}
+      w.say('');
+      w.body.appendChild(el('p','امسح الرمز بكاميرا هاتفك المسجَّل، ثم اكتب الأرقام التي تظهر عليه. الرمز صالح دقيقتين.'));
+      qrImg(w.body,r.qr);
+      var code=field(w.body,'الرمز الظاهر على الهاتف','text',{inputmode:'numeric',maxlength:'6',autocomplete:'off'});
+      btn(w.body,'متابعة','primary',function(){
+        return call({action:'code',sid:r.sid,pc:r.pc,code:code.value}).then(function(c){
+          if(c.error){w.say(err(c.error));return;}
+          newPass(r);
+        });
+      });
+    });
+  }
+  function newPass(r){
+    var w=open('اختر رقمًا سريًا جديدًا');
+    w.body.appendChild(el('p','اسم المستخدم ظاهر على هاتفك.'));
+    var a=field(w.body,'الرقم السري الجديد (6 خانات على الأقل)','password',{autocomplete:'new-password'});
+    var b2=field(w.body,'أعد كتابته','password',{autocomplete:'new-password'});
+    btn(w.body,'حفظ','primary',function(){
+      if(a.value!==b2.value){w.say('الرقمان غير متطابقين.');return;}
+      return call({action:'reset',sid:r.sid,pc:r.pc,pass:a.value}).then(function(c){
+        if(c.error){w.say(err(c.error));return;}
+        w.body.textContent='';w.say('تم تغيير الرقم السري. ادخل به الآن.',true);
+      });
+    });
+  }
+
+  /* ---------- هاتف الاستعادة (بعد الدخول) ---------- */
+  function badge(r){
+    var b=$('#bPhone');if(!b)return;
+    var n=(r.phones||[]).filter(function(p){return p.status==='pending';}).length;
+    b.textContent='📱 هاتف الاستعادة'+(n?' ('+n+')':'');
+  }
+  function mine(){
+    var w=open('هاتف الاستعادة');
+    w.say('جاري التحميل...',true);
+    call({action:'status',token:tok()}).then(function(r){if(r.error){w.say(err(r.error));return;}w.say('');paint(w,r);});
+  }
+  function act(w,b,done){
+    b.token=tok();
+    return call(b).then(function(r){if(r.error){w.say(err(r.error));return;}paint(w,r);w.say(done,true);});
+  }
+  function paint(w,r){
+    badge(r);
+    var c=w.body;c.textContent='';
+    if(r.phone==='none'){
+      c.appendChild(el('p','سجّل هاتفك مرة واحدة، لتستعيد دخولك بنفسك إن نسيت. لا تسجّل هاتف غيرك.'));
+      var pw=field(c,'أعد كتابة رقمك السري','password',{autocomplete:'current-password'});
+      btn(c,'تسجيل هاتفي','primary',function(){
+        return call({action:'enroll',token:tok(),pass:pw.value}).then(function(q){
+          if(q.error){w.say(err(q.error));return;}
+          c.textContent='';w.say('');
+          c.appendChild(el('p','امسح الرمز بكاميرا هاتفك، ثم أكّد بالبصمة. الرمز صالح دقيقتين.'));
+          qrImg(c,q.qr);
+          var m=field(c,'الرقم الظاهر على الهاتف','text',{inputmode:'numeric',maxlength:'2',autocomplete:'off'});
+          btn(c,'تأكيد','primary',function(){return act(w,{action:'match',sid:q.sid,pc:q.pc,number:m.value},'أُرسل الطلب إلى مشرف الموقع.');});
+        });
+      });
+    }else{
+      c.appendChild(el('p',(r.phone==='ok'?'هاتفك مسجَّل ومعتمد ✅':'بانتظار اعتماد مشرف الموقع ⏳')+' — '+(r.device||'')+'، '+when(r.since)));
+      btn(c,'إلغاء تسجيل هاتفي','',function(){return act(w,{action:'remove'},'أُلغي تسجيل الهاتف.');});
+    }
+    if(r.phones){
+      c.appendChild(el('h3','هواتف المستخدمين'));
+      if(!r.phones.length)c.appendChild(el('p','لا توجد طلبات.'));
+      r.phones.forEach(function(p){
+        var row=el('div',null,'row2');
+        row.appendChild(el('div',p.name+' ('+p.login+') — '+(p.device||'')+'، '+when(p.since)+(p.status==='ok'?' ✅':' ⏳')));
+        if(p.status==='pending'){
+          row.appendChild(el('div','تأكد منه وجهًا لوجه أو باتصال قبل الاعتماد.'));
+          btn(row,'اعتماد','primary',function(){return act(w,{action:'approve',uid:p.uid},'تم الاعتماد.');});
+        }
+        btn(row,p.status==='ok'?'إلغاء':'رفض','danger',function(){return act(w,{action:'remove',uid:p.uid},'تم.');});
+        c.appendChild(row);
+      });
+    }
+  }
+
+  var form=$('#loginForm');
+  if(form){
+    var f=el('button','نسيت اسم المستخدم أو الرقم السري؟','btn');f.type='button';f.id='bForgot';
+    f.style.cssText='justify-content:center;background:none;border:0;text-decoration:underline;color:#16619a';
+    f.onclick=forgot;form.appendChild(f);
+  }
+  var out=$('#bLogout');
+  if(out){
+    var p=el('button','📱 هاتف الاستعادة','btn sm');p.type='button';p.id='bPhone';p.onclick=mine;
+    out.parentNode.insertBefore(p,out);
+    out.addEventListener('click',close);
+    // يُظهر للمشرف عدد الطلبات المنتظرة، ويغلق النافذة إن انتهت الجلسة
+    var last='';
+    setInterval(function(){
+      var t=tok();
+      if(!t){if(last){last='';close();p.textContent='📱 هاتف الاستعادة';}return;}
+      if(t!==last){last=t;call({action:'status',token:t}).then(function(r){if(!r.error)badge(r);else last='';});}
+    },3000);
+  }
+})();
+</script>
+</body>
 </html><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM&#43;Plex&#43;Sans&#43;Arabic:wght@400;500;600;700&amp;display=swap">
 <style id="ui-theme-19">
 /* Look v19: screen only. Statistics sheets (.page, own Arial font) and their print are not touched. */

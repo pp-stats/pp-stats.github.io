@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>هاتف الاستعادة</title>
+<meta name="robots" content="noindex">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src https://jgixprtvqodrhmawlzef.supabase.co; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+  :root{color-scheme:light}
+  *{box-sizing:border-box}
+  html,body{margin:0;background:#f3f5f9;color:#101828;font-family:-apple-system,"Segoe UI",Tahoma,sans-serif;line-height:1.6}
+  .bar{background:#f6efe3;color:#6b4e1d;text-align:center;font-size:.85rem;padding:8px 12px}
+  main{max-width:1180px;margin:0 auto;padding:16px;display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));align-items:start}
+  h2{font-size:.95rem;color:#475467;margin:0 0 6px;text-align:center}
+  .phone{border:6px solid #101828;border-radius:30px;padding:18px 14px;background:#fff;min-height:300px}
+  .qr{display:block;width:220px;margin:0 auto 6px}.qr svg{display:block;width:100%;height:auto}
+  main.solo{grid-template-columns:minmax(0,420px);justify-content:center}
+  .card{background:#fff;border:1px solid #e3e8ef;border-radius:14px;padding:20px}
+  h1{font-size:1.15rem;color:#0e2a47;margin:0 0 12px;text-align:center}
+  p{margin:0 0 12px}
+  label{display:block;font-size:.9rem;color:#475467;margin-bottom:12px}
+  input{display:block;width:100%;margin-top:4px;font:inherit;font-size:1rem;padding:11px 12px;border:1px solid #cfd6e0;border-radius:10px;background:#fff;color:#101828}
+  input.ltr{direction:ltr;text-align:center;letter-spacing:.06em}
+  button{font:inherit;font-weight:600;width:100%;padding:12px;border-radius:10px;border:1px solid #0e2a47;background:#0e2a47;color:#fff;cursor:pointer;margin-top:8px}
+  button.alt{background:#fff;color:#0e2a47;border-color:#cfd6e0}
+  button.link{background:none;border:0;color:#16619a;text-decoration:underline;font-weight:400}
+  .code{direction:ltr;text-align:center;font:700 1.25rem ui-monospace,Menlo,Consolas,monospace;background:#f6efe3;border:2px dashed #b58b4c;border-radius:12px;padding:16px 8px;margin:0 0 12px;user-select:all}
+  .msg{margin-top:12px;font-size:.9rem;text-align:center;min-height:1.4em}
+  .bad{color:#b42318}.ok{color:#067647}
+  .box{background:#f3f5f9;border-radius:10px;padding:10px 12px;margin-bottom:12px;text-align:center}
+  .check{display:flex;gap:8px;align-items:center;color:#101828}
+  .check input{width:20px;height:20px;margin:0;flex:0 0 auto}
+  [hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main class="solo"><div class="card" id="m" aria-live="polite"></div></main>
+<script>
+(function(){
+  var API='https://jgixprtvqodrhmawlzef.supabase.co/functions/v1/pp-phone';
+  var TEXT={expired:'انتهت صلاحية الرمز. اطلب رمزًا جديدًا من الكمبيوتر.',used:'استُعمل هذا الرمز. اطلب رمزًا جديدًا من الكمبيوتر.',unregistered:'هذا الهاتف غير مسجَّل. راجع مشرف الموقع.',
+    pending:'لم يعتمد مشرف الموقع هاتفك بعد.',verify:'تعذّر التحقق من الهاتف.',net:'تعذّر الاتصال. تأكد من الإنترنت.'};
+  function err(c){return TEXT[c]||'حدث خطأ. أعد المحاولة.';}
+  var box=document.getElementById('m');
+  function el(tag,text,css){var e=document.createElement(tag);if(text!=null)e.textContent=text;if(css)e.style.cssText=css;box.appendChild(e);return e;}
+  function clear(){box.textContent='';}
+  function fail(t){clear();el('h1','تعذّر الإكمال');el('p',t,'text-align:center');}
+  function call(b){b.ua=navigator.userAgent;return fetch(API,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(b)}).then(function(r){return r.json();}).catch(function(){return {error:'net'};});}
+  function dec(s){s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';return Uint8Array.from(atob(s),function(c){return c.charCodeAt(0);});}
+  function enc(b){return btoa(String.fromCharCode.apply(null,new Uint8Array(b))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');}
+  var sid=new URLSearchParams(location.search).get('s');
+  history.replaceState(null,'',location.pathname);
+  if(!sid){fail('امسح الرمز الظاهر على الكمبيوتر بكاميرا هاتفك.');return;}
+  if(!window.PublicKeyCredential){fail('هذا المتصفح لا يدعم بصمة الوجه. افتح الرمز بكاميرا الهاتف في Safari.');return;}
+  el('p','جاري التحميل...','text-align:center');
+  call({action:'p_open',sid:sid}).then(function(r){
+    if(r.error){fail(err(r.error));return;}
+    var enrolling=r.kind==='enroll';
+    clear();
+    el('h1',enrolling?'تسجيل هاتف الاستعادة':'استعادة الدخول');
+    if(enrolling){el('p','سيُربط هذا الهاتف بالحساب:','text-align:center');el('p',r.account.name+' ('+r.account.login+')','text-align:center;font-weight:700');}
+    el('p',enrolling?'أكمل فقط إن كان هذا حسابك، والرمز أمامك على كمبيوترك.':'أكمل فقط إن كنت أنت من ضغط «نسيت» على الكمبيوتر الذي أمامك.','text-align:center;color:#b42318');
+    var btn=el('button','تأكيد ببصمة الوجه');btn.type='button';
+    var note=el('p','','text-align:center;color:#b42318');
+    btn.onclick=function(){
+      var o=JSON.parse(JSON.stringify(r.options));
+      o.challenge=dec(o.challenge);
+      if(o.user)o.user.id=dec(o.user.id);
+      ['allowCredentials','excludeCredentials'].forEach(function(k){if(o[k])o[k].forEach(function(c){c.id=dec(c.id);});});
+      btn.disabled=true;note.textContent='';
+      var p=enrolling?navigator.credentials.create({publicKey:o}):navigator.credentials.get({publicKey:o});
+      p.then(function(c){
+        var x=c.response, resp={clientDataJSON:enc(x.clientDataJSON)};
+        if(enrolling){resp.attestationObject=enc(x.attestationObject);resp.transports=x.getTransports?x.getTransports():[];}
+        else{resp.authenticatorData=enc(x.authenticatorData);resp.signature=enc(x.signature);if(x.userHandle)resp.userHandle=enc(x.userHandle);}
+        return call({action:'p_finish',sid:sid,response:{id:c.id,rawId:enc(c.rawId),type:c.type,response:resp,clientExtensionResults:{}}});
+      }).then(function(f){
+        if(f.error){fail(err(f.error));return;}
+        clear();
+        if(enrolling){el('p','اكتب هذا الرقم على الكمبيوتر','text-align:center');el('div',f.match,'font-size:2rem').className='code';}
+        else{el('p','اسم المستخدم','text-align:center;margin:0');el('p',f.login,'text-align:center;font-weight:700;font-size:1.4rem;direction:ltr');el('p',f.name,'text-align:center');
+          el('p','اكتب هذا الرمز على الكمبيوتر','text-align:center;margin:0');el('div',f.code).className='code';el('p','لا تخبر به أحدًا.','text-align:center;color:#b42318');}
+      }).catch(function(){btn.disabled=false;note.textContent='لم يكتمل التأكيد. أعد المحاولة، وتأكد أن «كلمات السر» مفعّلة في iCloud.';});
+    };
+  });
+})();
+</script>
+</body>
+</html>
