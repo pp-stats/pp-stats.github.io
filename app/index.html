@@ -2499,6 +2499,45 @@ html body.ui17 #app>.tabs::before{display:none}
 html body.ui17 #app>.top{align-self:stretch;align-content:center}
 }
 </style>
+<script id="agent-search">
+/* متابعة الوكلاء: خانة بحث بالأعلى تُظهر وكيلًا معينًا (عرض فقط، لا تغيّر البيانات ولا المجاميع) */
+(function(){
+  var F=document.getElementById('filters'),M=document.getElementById('main');
+  if(!F||!M)return;
+  var css=document.createElement('style');
+  css.textContent='#agFindWrap[hidden]{display:none!important}#filters #agFind{min-width:260px;height:44px;box-sizing:border-box;padding:0 14px;border:1px solid #d0d7e1;border-radius:10px;background:#fff;color:#101828;font:inherit}@media screen{#main tr.agoff{display:none}}@media print{#main tr.agnone{display:none}}';
+  document.head.appendChild(css);
+  var W=document.createElement('label');
+  W.id='agFindWrap';W.hidden=true;
+  W.innerHTML='بحث عن وكيل<input id="agFind" type="search" placeholder="اكتب اسم الوكيل" autocomplete="off">';
+  F.insertBefore(W,document.getElementById('scope'));
+  var I=W.querySelector('input');
+  function norm(t){return String(t||'').replace(/[\u064B-\u0652\u0640]/g,'').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/\s+/g,' ').replace(/عبد /g,'عبد').trim();}
+  function apply(){
+    var q=norm(I.value).split(' ').filter(Boolean);
+    M.querySelectorAll('table').forEach(function(t){
+      if(!t.querySelector('button[data-act="openReport"],button[data-act="openGen"]'))return;
+      var shown=0,body=t.tBodies[0],old=body.querySelector('tr.agnone');
+      if(old)old.remove();
+      body.querySelectorAll('tr').forEach(function(r){
+        if(!r.querySelector('button[data-act="openReport"]'))return;
+        var name=norm(r.cells[0].textContent),ok=q.every(function(w){return name.indexOf(w)>=0;});
+        r.classList.toggle('agoff',!ok);if(ok)shown++;
+      });
+      if(q.length&&!shown){var n=body.insertRow(0);n.className='agnone';var c=n.insertCell();c.colSpan=14;c.className='c';c.style.padding='14px';c.textContent='لا يوجد وكيل بهذا الاسم في هذه النيابة.';}
+    });
+  }
+  function sync(){
+    var on=!!M.querySelector('button[data-act="openGen"]');
+    W.hidden=!on;
+    if(!on)I.value='';
+    else apply();
+  }
+  I.addEventListener('input',apply);
+  new MutationObserver(sync).observe(M,{childList:true});
+  sync();
+})();
+</script>
 </body>
 </html><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM&#43;Plex&#43;Sans&#43;Arabic:wght@400;500;600;700&amp;display=swap">
 <style id="ui-theme-19">
