@@ -1568,6 +1568,7 @@ function waDialog(u){
     <p style="margin:0 0 12px;font-weight:700;line-height:1.7">إرسال بيانات الدخول بالواتساب: ${esc(u.name)}</p>
     <label style="display:block;margin-bottom:12px;font-weight:700">الإرسال إلى<select id="waTo" style="${INP_CSS}">${nums.map(x=>`<option value="${waNum(x[1])}">${x[0]}: ${esc(x[1])}</option>`).join('')}<option value="">اختيار جهة الاتصال من واتساب</option></select></label>
     <div id="waStep"><div class="small" style="margin-bottom:12px;line-height:1.8">عند إنشاء الرقم المؤقت يتوقف الرقم السري الحالي لهذا المستخدم فوراً ويخرج من حسابه إن كان داخلاً، ثم يختار رقماً جديداً عند أول دخول.</div>
+      <label style="display:block;margin-bottom:12px;font-weight:700">رقمك السري (مشرف الموقع)<input id="waAdm" type="password" autocomplete="off" style="${INP_CSS}"></label>
       <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn primary" id="waTemp">إنشاء رقم مؤقت</button><button type="button" class="btn" id="waPlain">إرسال دون رقم سري</button><button type="button" class="btn" data-k="0">إلغاء</button></div></div>
     <div id="waSend" hidden><div id="waPrev" style="white-space:pre-wrap;overflow-wrap:anywhere;background:#f1f5f9;border-radius:8px;padding:10px 12px;margin-bottom:14px;line-height:1.7;font-size:.92rem"></div>
       <div style="display:flex;gap:8px"><a class="btn primary" id="waGo" target="_blank" rel="noopener noreferrer" style="text-decoration:none">فتح واتساب</a><button type="button" class="btn" data-k="0">إغلاق</button></div></div>
@@ -1577,10 +1578,11 @@ function waDialog(u){
   const show=t=>{txt=waText(u,code,t);q('#waPrev').textContent=txt;q('#waStep').hidden=true;q('#waSend').hidden=false;link();q('#waGo').focus();};
   const err=m=>{const e=q('#waMsg');e.textContent=m;e.className='msg show err';};
   q('#waTo').onchange=link;q('#waPlain').onclick=()=>{if(!busy)show(null);};
-  q('#waTemp').onclick=async()=>{if(busy)return;busy=true;q('#waTemp').disabled=q('#waPlain').disabled=true;
-    try{const r=await fetch(SYNC_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'temppass',token:SYNC_TOK,uid:u.id})}),j=await r.json();
+  q('#waAdm').onkeydown=ev=>{if(ev.key==='Enter'){ev.preventDefault();q('#waTemp').click();}};
+  q('#waTemp').onclick=async()=>{if(busy)return;const adm=q('#waAdm').value;if(!adm.trim()){q('#waAdm').focus();return err('اكتب رقمك السري أولاً.');}busy=true;q('#waTemp').disabled=q('#waPlain').disabled=true;
+    try{const r=await fetch(SYNC_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'temppass',token:SYNC_TOK,uid:u.id,adminPass:adm})}),j=await r.json();
       if(j&&j.ok===true&&/^\d{6,}$/.test(j.pass)){q('#waMsg').textContent='';q('#waMsg').className='msg';show(j);}
-      else err(j&&j.error==='auth'?'انتهت الجلسة. سجّل الدخول من جديد.':'لم يُنشأ الرقم المؤقت. حاول مرة أخرى.');
+      else err(j&&j.error==='pass'?'الرقم السري للمشرف غير صحيح.':j&&j.error==='locked'?'محاولات خاطئة كثيرة، حاول بعد ربع ساعة.':j&&j.error==='auth'?'انتهت الجلسة. سجّل الدخول من جديد.':'لم يُنشأ الرقم المؤقت. حاول مرة أخرى.');
     }catch(e){err('لم يتأكد إنشاء الرقم المؤقت. حاول مرة أخرى ليُنشأ رقم جديد.');}
     busy=false;q('#waTemp').disabled=q('#waPlain').disabled=false;};
   o.addEventListener('click',ev=>{if(!busy&&ev.target.closest('[data-k="0"]'))o.remove();});
