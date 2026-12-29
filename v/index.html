@@ -6,6 +6,7 @@
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src https://jgixprtvqodrhmawlzef.supabase.co; base-uri 'none'; form-action 'none'">
+<link rel="icon" type="image/png" href="../upload-424b7b91aab3b057.png?v=blue6">
 <title>التحقق من صحة الإحصائية</title>
 <style>
 :root{--navy:#14304D;--ink:#101828;--muted:#475467;--line:#e4e7ec;--ok:#067647;--okbg:#ecfdf3;--bad:#b42318;--badbg:#fef3f2;--gray:#344054;--graybg:#f2f4f7}
@@ -74,7 +75,7 @@ footer{text-align:center;color:var(--muted);font-size:.8rem;padding:8px 16px 28p
     app.innerHTML = (msg ? '<div class="status s-gray"><div class="ic">؟</div><div><h2>' + esc(msg) + '</h2></div></div>' : '') +
       '<div class="card"><h3>أدخل رمز التحقق</h3><form id="f"><input id="c" autocomplete="off" spellcheck="false" placeholder="الرمز المكوّن من 26 حرفًا" aria-label="رمز التحقق"><button>تحقق</button></form>' +
       '<p class="hint">الرمز موجود في رابط الـ QR المطبوع أسفل الإحصائية. رقم المرجع وحده لا يكفي للتحقق.</p></div>';
-    document.getElementById('f').onsubmit = function (e) { e.preventDefault(); var v = document.getElementById('c').value.trim().toLowerCase(); var m = v.match(/[a-km-np-z2-9]{26}/); if (m) location.search = '?c=' + m[0]; };
+    document.getElementById('f').onsubmit = function (e) { e.preventDefault(); var v = document.getElementById('c').value.trim().toLowerCase(); var m = v.match(/[a-km-np-z2-9]{26}/); if (m) { location.search = '?c=' + m[0]; return; } askForm('الرمز غير صحيح'); document.getElementById('c').value = v; };
   }
 
   function renderPayload(p) {
@@ -97,7 +98,7 @@ footer{text-align:center;color:var(--muted);font-size:.8rem;padding:8px 16px 28p
     if (d.status === 'revoked') head = '<div class="status s-bad"><div class="ic">✕</div><div><h2>المستند ملغى ولا يُعتمد عليه</h2><p>صدرت هذه الإحصائية من المنصة ثم أُلغي اعتمادها' + (d.revoked_at ? ' بتاريخ ' + esc(when(d.revoked_at)) : '') + '. لا يُعتمد عليها.' + (d.revoke_reason ? '<br>السبب: ' + esc(d.revoke_reason) : '') + '</p></div></div>';
     else if (okAll) head = '<div class="status s-ok"><div class="ic">✓</div><div><h2>المستند صحيح وصادر من المنصة المعتمدة</h2><p>هذه الإحصائية صدرت فعلًا من المنصة، وبياناتها مطابقة تمامًا لما سُجّل وقت إصدارها، ولم يُعدَّل عليها.</p></div></div>';
     else head = '<div class="status s-bad"><div class="ic">!</div><div><h2>لا يمكن تأكيد صحة المستند</h2><p>السجل موجود لكن فحص البصمة أو التوقيع لم ينجح. لا يُعتمد عليه، وراجِع جهة الإصدار.</p></div></div>';
-    app.innerHTML = head +
+    app.innerHTML = '<div id="head">' + head + '</div>' +
       '<div class="card"><h3>بيانات الإصدار</h3><dl>' +
       '<dt>رقم المرجع</dt><dd class="ltr">' + esc(d.ref) + '</dd>' +
       '<dt>النوع</dt><dd>' + esc(KINDS[d.kind] || d.kind) + '</dd>' +
@@ -116,12 +117,13 @@ footer{text-align:center;color:var(--muted);font-size:.8rem;padding:8px 16px 28p
     localCheck(d);
   }
 
-  /* فحص مستقل: يعيد المتصفح حساب البصمة من اللقطة، ويتحقق من التوقيع بالمفتاح العام إن دعم المتصفح Ed25519 */
+  /* فحص مستقل: يعيد المتصفح حساب البصمة من اللقطة المعروضة ويقارنها بالمسجلة (التوقيع يُفحص على الخادم) */
   function localCheck(d) {
     var el = document.getElementById('local');
     var input = canon({ kind: d.kind, title: d.title, payload: d.payload });
     crypto.subtle.digest('SHA-256', new TextEncoder().encode(input)).then(function (b) {
       var same = hex(b) === d.hash;
+      if (!same && d.status !== 'revoked') document.getElementById('head').innerHTML = '<div class="status s-bad"><div class="ic">!</div><div><h2>لا يمكن تأكيد صحة المستند</h2><p>البيانات المعروضة لا تطابق البصمة المسجلة. لا يُعتمد عليه، وراجِع جهة الإصدار.</p></div></div>';
       el.outerHTML = li(same, same ? 'أعاد متصفحك حساب البصمة من البيانات المعروضة وطابقت' : 'البصمة التي حسبها متصفحك لا تطابق المسجلة');
     }).catch(function () { el.outerHTML = li(null, 'متصفحك لا يدعم الفحص المستقل'); });
   }
