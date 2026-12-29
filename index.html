@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>الإحصائية</title>
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-src https://script.google.com https://*.googleusercontent.com; object-src 'none'; base-uri 'self'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
 
   <!-- الشعار الجديد: أيقونة المتصفح والهاتف -->
   <link rel="icon" type="image/png" sizes="192x192" href="upload-424b7b91aab3b057.png?v=blue6">
@@ -49,7 +49,6 @@
   </div>
   <script>
   (function () {
-    var OK = /^https:\/\/[a-z0-9-]+\.googleusercontent\.com$/;
     var box = document.getElementById('ppShare'), msg = document.getElementById('ppShareMsg');
     var go = document.getElementById('ppShareGo'), no = document.getElementById('ppShareNo');
     var file = null;
@@ -62,7 +61,7 @@
       msg.textContent = 'تم تنزيل الملف. افتح المحادثة في واتساب وأرفقه كمستند.'; go.hidden = true;
     }
     window.addEventListener('message', function (e) {
-      if (!OK.test(e.origin) || !e.data || typeof e.data !== 'object') return;
+      if (e.origin !== location.origin || !e.data || typeof e.data !== 'object') return;
       if (e.data.pp === 'ping') { try { e.source.postMessage({ pp: 'pong' }, e.origin); } catch (x) {} return; }
       if (e.data.pp === 'share' && e.data.buf instanceof ArrayBuffer) {
         var name = String(e.data.name || 'report.pdf').replace(/[\\/:*?"<>|]/g, '-').slice(0, 120);
@@ -83,7 +82,7 @@
     no.addEventListener('click', hide);
   })();
   </script>
-  <iframe src="https://script.google.com/macros/s/AKfycbwbwKFKVIbd0XVrBkZItmM2HUtBB1Cv2PjQWGRlID3IfpBzjolO5V03Mz_EwHFSWKHm7A/exec"
+  <iframe src="app/"
           title="الإحصائية"
           allow="clipboard-write; fullscreen"></iframe>
 </body>
