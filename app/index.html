@@ -1414,8 +1414,10 @@ function dsBarHtml(){return '';  const out=[];
 
  
 const DS_WD=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
+/* ترتيب صفحة التوزيع حسب كشف الأعضاء (ord)، ومن ليس له رقم يأتي بعدهم أبجديًا */
+const byList=(a,b)=>(a.ord||999)-(b.ord||999)||a.name.localeCompare(b.name,'ar');
 function dsBoardRows(ym){
-  const A=db.users.filter(u=>isAgentUser(u)).sort((a,b)=>a.name.localeCompare(b.name,'ar'));
+  const A=db.users.filter(u=>isAgentUser(u)).sort(byList);
   const {S,E}=ymBounds(ym), extra=[...new Set(notesOf(DSP).filter(x=>x.date>=S&&x.date<=E).map(x=>x.uid))].filter(id=>!A.some(u=>u.id===id)).map(userById).filter(Boolean);
   return A.concat(extra);
 }
@@ -1453,7 +1455,7 @@ function vDist(){
   if(f.q) L=L.filter(x=>[x.caseNo,x.ctype,x.note].join(' ').includes(f.q));
   L.sort((a,b)=>(a.status==='done')-(b.status==='done')||(b.date||'').localeCompare(a.date||''));
   const pre=st.dsPre||{}, fd=e?e.date:(pre.date||todayISO()), fu=e?e.uid:(pre.uid||'');
-  const people=allPeople().filter(u=>u.role!=='staff'&&(u.role!=='admin'||isAgentUser(u)));
+  const people=allPeople().filter(u=>u.role!=='staff'&&(u.role!=='admin'||isAgentUser(u))).sort(byList);
   const opts=people.map(u=>{const lv=onLeave(u.id,fd);return `<option value="${u.id}" ${u.id===fu?'selected':''} ${lv?'disabled':''}>${esc(u.name)} — ${personTitle(u)}${lv?' (في إجازة)':courtOn(u.id,fd)?' (لديه جلسة)':''}</option>`;}).join('');
   const form=canDistribute()?`<section class="card" id="dsForm"><h3>${e?'تعديل توزيع':'توزيع قضية جديدة'}</h3>
     <div class="row">
