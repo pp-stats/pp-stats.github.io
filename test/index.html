@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>تجربة الاستعادة بالهاتف</title>
+<meta name="robots" content="noindex">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src https://jgixprtvqodrhmawlzef.supabase.co; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+  :root{color-scheme:light}
+  *{box-sizing:border-box}
+  html,body{margin:0;background:#f3f5f9;color:#101828;font-family:-apple-system,"Segoe UI",Tahoma,sans-serif;line-height:1.6}
+  .bar{background:#f6efe3;color:#6b4e1d;text-align:center;font-size:.85rem;padding:8px 12px}
+  main{max-width:1180px;margin:0 auto;padding:16px;display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));align-items:start}
+  h2{font-size:.95rem;color:#475467;margin:0 0 6px;text-align:center}
+  .phone{border:6px solid #101828;border-radius:30px;padding:18px 14px;background:#fff;min-height:300px}
+  .qr{display:block;width:220px;margin:0 auto 6px}.qr svg{display:block;width:100%;height:auto}
+  main.solo{grid-template-columns:minmax(0,420px);justify-content:center}
+  .card{background:#fff;border:1px solid #e3e8ef;border-radius:14px;padding:20px}
+  h1{font-size:1.15rem;color:#0e2a47;margin:0 0 12px;text-align:center}
+  p{margin:0 0 12px}
+  label{display:block;font-size:.9rem;color:#475467;margin-bottom:12px}
+  input{display:block;width:100%;margin-top:4px;font:inherit;font-size:1rem;padding:11px 12px;border:1px solid #cfd6e0;border-radius:10px;background:#fff;color:#101828}
+  input.ltr{direction:ltr;text-align:center;letter-spacing:.06em}
+  button{font:inherit;font-weight:600;width:100%;padding:12px;border-radius:10px;border:1px solid #0e2a47;background:#0e2a47;color:#fff;cursor:pointer;margin-top:8px}
+  button.alt{background:#fff;color:#0e2a47;border-color:#cfd6e0}
+  button.link{background:none;border:0;color:#16619a;text-decoration:underline;font-weight:400}
+  .code{direction:ltr;text-align:center;font:700 1.25rem ui-monospace,Menlo,Consolas,monospace;background:#f6efe3;border:2px dashed #b58b4c;border-radius:12px;padding:16px 8px;margin:0 0 12px;user-select:all}
+  .msg{margin-top:12px;font-size:.9rem;text-align:center;min-height:1.4em}
+  .bad{color:#b42318}.ok{color:#067647}
+  .box{background:#f3f5f9;border-radius:10px;padding:10px 12px;margin-bottom:12px;text-align:center}
+  .check{display:flex;gap:8px;align-items:center;color:#101828}
+  .check input{width:20px;height:20px;margin:0;flex:0 0 auto}
+  [hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="bar">صفحة تجربة بحساب وهمي، منفصلة عن تطبيقك · المستخدم: <b>pp1</b> · الرقم: <b>111111</b></div>
+
+<main id="pc" hidden>
+<div>
+  <h2>💻 الكمبيوتر</h2>
+  <section class="card" id="login">
+    <h1>تسجيل الدخول</h1>
+    <form id="fLogin" autocomplete="off">
+      <label>اسم المستخدم<input id="u" autocapitalize="none" spellcheck="false" required></label>
+      <label>الرقم السري<input id="p" type="password" inputmode="numeric" required></label>
+      <button type="submit">دخول</button>
+    </form>
+    <button type="button" class="link" id="forgotBtn">نسيت اسم المستخدم أو الرقم السري؟</button>
+    <div class="msg" role="status"></div>
+  </section>
+  <section class="card" id="home" hidden>
+    <h1>أهلًا مستخدم تجريبي</h1>
+    <p id="state" style="text-align:center"></p>
+    <form id="fEnroll" autocomplete="off">
+      <label>أعد كتابة رقمك السري<input id="ep" type="password" inputmode="numeric" required></label>
+      <button type="submit">تسجيل هاتفي</button>
+    </form>
+    <button type="button" class="alt" id="removeBtn">إلغاء تسجيل الهاتف</button>
+    <button type="button" class="alt" data-go="login">خروج</button>
+    <div class="msg" role="status"></div>
+  </section>
+  <section class="card" id="enroll" hidden>
+    <h1>امسح الرمز بكاميرا هاتفك</h1>
+    <div class="qr"></div>
+    <form id="fMatch" autocomplete="off">
+      <label>الرقم الظاهر على الهاتف<input id="mn" class="ltr" inputmode="numeric" maxlength="2" required></label>
+      <button type="submit">تأكيد</button>
+    </form>
+    <button type="button" class="link" data-go="home">رجوع</button>
+    <div class="msg" role="status"></div>
+  </section>
+  <section class="card" id="forgot" hidden>
+    <h1>استعادة الدخول</h1>
+    <p style="text-align:center">امسح الرمز بهاتفك المسجَّل، ثم اكتب الأرقام التي تظهر عليه.</p>
+    <div class="qr"></div>
+    <form id="fCode" autocomplete="off">
+      <label>الرمز الظاهر على الهاتف<input id="rc" class="ltr" inputmode="numeric" maxlength="6" required></label>
+      <button type="submit">متابعة</button>
+    </form>
+    <button type="button" class="link" data-go="login">رجوع</button>
+    <div class="msg" role="status"></div>
+  </section>
+  <section class="card" id="reset" hidden>
+    <h1>اختر رقمًا سريًا جديدًا</h1>
+    <div class="box">اسم المستخدم: <b dir="ltr">pp1</b></div>
+    <form id="fReset" autocomplete="off">
+      <label>الرقم السري الجديد (من 6 إلى 12 رقمًا)<input id="n1" type="password" inputmode="numeric" required></label>
+      <label>أعد كتابته<input id="n2" type="password" inputmode="numeric" required></label>
+      <button type="submit">حفظ</button>
+    </form>
+    <button type="button" class="link" data-go="login">إلغاء</button>
+    <div class="msg" role="status"></div>
+  </section>
+</div>
+<div>
+  <h2>🛡️ شاشة المشرف</h2>
+  <div class="card" id="admin" aria-live="polite"></div>
+</div>
+<button type="button" class="link" id="restart" style="grid-column:1/-1">إعادة التجربة من البداية</button>
+</main>
+
+<main id="mobile" class="solo" hidden><div class="card" id="m" aria-live="polite"></div></main>
+
+<script>
+(function(){
+  var API='https://jgixprtvqodrhmawlzef.supabase.co/functions/v1/pp-recover';
+  var $=function(id){return document.getElementById(id);};
+  function call(b){return fetch(API,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(b)}).then(function(r){return r.json();}).catch(function(){return {error:'net'};});}
+  var TEXT={wrong:'غير صحيح.',locked:'محاولات كثيرة. حاول لاحقًا.',expired:'انتهت صلاحية الرمز. ابدأ من جديد.',used:'استُعمل هذا الرمز. اطلب رمزًا جديدًا من الكمبيوتر.',
+    scan_first:'امسح الرمز بهاتفك أولًا.',mismatch:'الرقم غير مطابق، فأُلغي التسجيل. ابدأ من جديد.',weak:'الرقم السري من 6 إلى 12 رقمًا.',net:'تعذّر الاتصال. تأكد من الإنترنت.',
+    server:'حدث خطأ في الخادم. أعد المحاولة.',verify:'تعذّر التحقق من الهاتف.',busy:'التجربة مزدحمة الآن. حاول لاحقًا.',unregistered:'هذا الهاتف غير مسجَّل. سجّله أولًا بعد الدخول.',pending:'لم يعتمد المشرف هاتفك بعد.'};
+  function err(c){return TEXT[c]||TEXT.server;}
+  function digits(s){return String(s).replace(/[٠-٩]/g,function(d){return '٠١٢٣٤٥٦٧٨٩'.indexOf(d);}).trim();}
+
+  var token=new URLSearchParams(location.search).get('s');
+  if(token){phone(token);return;}
+
+  /* ---------- computer ---------- */
+  var space=null;
+  try{space=localStorage.getItem('rt_space');}catch(e){}
+  if(!/^[0-9a-f]{32}$/.test(space||'')){
+    space=Array.prototype.map.call(crypto.getRandomValues(new Uint8Array(16)),function(x){return ('0'+x.toString(16)).slice(-2);}).join('');
+    try{localStorage.setItem('rt_space',space);}catch(e){}
+  }
+  var qr=null, state={phone:'none'};
+  $('pc').hidden=false;
+  function api(action,more){var b={action:action,space:space};for(var k in more)b[k]=more[k];return call(b);}
+  function cur(){return document.querySelector('section:not([hidden])');}
+  function say(t,ok){var m=cur().querySelector('.msg');m.textContent=t;m.className='msg '+(ok?'ok':'bad');}
+  function when(){return state.since?new Date(state.since).toLocaleString('ar-KW-u-nu-latn',{dateStyle:'short',timeStyle:'short'}):'';}
+  function label(){return state.phone==='ok'?'هاتفك مسجَّل ومعتمد ✅':state.phone==='pending'?'بانتظار اعتماد المشرف ⏳':'هاتفك غير مسجَّل بعد';}
+  function admin(){
+    var box=$('admin');
+    if(state.phone!=='pending'){box.innerHTML='<p style="text-align:center;color:#667085;margin:0">'+(state.phone==='ok'?'اعتمدت هاتف pp1':'لا توجد طلبات')+'</p>';return;}
+    box.innerHTML='<p><b>مستخدم تجريبي (pp1)</b> يريد تسجيل هاتف<br>'+when()+'</p><p style="font-size:.85rem;color:#475467">في النظام الحقيقي: تأكد منه وجهًا لوجه أو باتصال قبل الاعتماد.</p><button type="button">اعتماد</button><button type="button" class="alt">رفض</button>';
+    var b=box.querySelectorAll('button');
+    b[0].onclick=function(){decide('approve','اعتمد المشرف هاتفك.',true);};
+    b[1].onclick=function(){decide('reject','رفض المشرف تسجيل الهاتف.',false);};
+  }
+  function home(){
+    $('state').textContent=state.phone==='none'?'سجّل هاتفك مرة واحدة لتستعيد دخولك إن نسيت.':label()+' — '+when();
+    $('fEnroll').hidden=state.phone!=='none';$('removeBtn').hidden=state.phone==='none';
+  }
+  function paint(){admin();if(cur().id==='home')home();}
+  function update(r){if(!r.error){state={phone:r.phone,since:r.since};paint();}}
+  function decide(action,t,ok){api(action).then(function(r){if(r.error){say(err(r.error));return;}update(r);say(t,ok);});}
+  function go(id){
+    qr=null;
+    document.querySelectorAll('section').forEach(function(s){s.hidden=s.id!==id;});
+    document.querySelectorAll('form').forEach(function(f){f.reset();});
+    document.querySelectorAll('.msg').forEach(function(m){m.textContent='';});
+    document.querySelectorAll('.qr').forEach(function(q){q.innerHTML='';});
+    paint();
+  }
+  // one request at a time per form
+  function on(id,fn){$(id).onsubmit=function(e){e.preventDefault();var b=$(id).querySelector('button');if(b.disabled)return;b.disabled=true;fn().then(function(){b.disabled=false;},function(){b.disabled=false;});};}
+  function showQr(id,r){go(id);qr={token:r.token,pc:r.pc};cur().querySelector('.qr').innerHTML=r.qr;say('الرمز صالح دقيقتين.',true);}
+  function step(action,more){more.token=qr.token;more.pc=qr.pc;return api(action,more);}
+  on('fLogin',function(){return api('login',{user:$('u').value,pass:digits($('p').value)}).then(function(r){
+    if(r.error){say(r.error==='wrong'?'الاسم أو الرقم غير صحيح.':err(r.error));return;}state={phone:r.phone,since:r.since};go('home');});});
+  on('fEnroll',function(){return api('enroll',{pass:digits($('ep').value)}).then(function(r){
+    if(r.error){say(r.error==='wrong'?'الرقم السري غير صحيح.':err(r.error));return;}showQr('enroll',r);});});
+  $('forgotBtn').onclick=function(){say('جاري تجهيز الرمز...',true);api('forgot').then(function(r){if(r.error){say(err(r.error));return;}showQr('forgot',r);});};
+  on('fMatch',function(){return step('match',{number:digits($('mn').value)}).then(function(r){
+    if(r.error==='scan_first'){say(err(r.error));return;}
+    if(r.error){go('home');say(err(r.error));return;}
+    state={phone:r.phone,since:r.since};go('home');say('أُرسل الطلب إلى المشرف.',true);});});
+  on('fCode',function(){return step('code',{code:digits($('rc').value)}).then(function(r){
+    if(r.error){say(r.error==='wrong'?'الرمز غير صحيح.':err(r.error));return;}var keep=qr;go('reset');qr=keep;});});
+  on('fReset',function(){
+    var a=digits($('n1').value);
+    if(a!==digits($('n2').value)){say('الرقمان غير متطابقين.');return Promise.resolve();}
+    return step('reset',{pass:a}).then(function(r){if(r.error){say(err(r.error));return;}go('login');say('تم تغيير الرقم السري. ادخل به الآن.',true);});});
+  $('removeBtn').onclick=function(){decide('remove','أُلغي تسجيل الهاتف.',true);};
+  document.querySelectorAll('[data-go]').forEach(function(b){b.onclick=function(){go(b.dataset.go);};});
+  $('restart').onclick=function(){api('restart').then(function(){state={phone:'none'};go('login');});};
+  go('login');
+  api('status').then(update);
+
+  /* ---------- phone: opened by scanning the QR ---------- */
+  function phone(token){
+    $('mobile').hidden=false;
+    history.replaceState(null,'',location.pathname);
+    var box=$('m');
+    function show(html){box.innerHTML=html;}
+    function fail(t){show('<h1>تعذّر الإكمال</h1><p style="text-align:center">'+t+'</p>');}
+    function dec(s){s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';return Uint8Array.from(atob(s),function(c){return c.charCodeAt(0);});}
+    function enc(b){return btoa(String.fromCharCode.apply(null,new Uint8Array(b))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');}
+    if(!window.PublicKeyCredential){fail('هذا المتصفح لا يدعم بصمة الوجه. افتح الرمز بكاميرا الهاتف في Safari.');return;}
+    show('<p style="text-align:center">جاري التحميل...</p>');
+    call({action:'p_open',token:token}).then(function(r){
+      if(r.error){fail(err(r.error));return;}
+      var enrolling=r.kind==='enroll';
+      show('<h1>'+(enrolling?'تسجيل هذا الهاتف لحساب pp1':'استعادة الدخول')+'</h1><p style="text-align:center;font-size:3rem;margin:10px 0">🔐</p><button type="button">تأكيد ببصمة الوجه</button><div class="msg bad"></div>');
+      var btn=box.querySelector('button');
+      btn.onclick=function(){
+        var o=JSON.parse(JSON.stringify(r.options));
+        o.challenge=dec(o.challenge);
+        if(o.user)o.user.id=dec(o.user.id);
+        ['allowCredentials','excludeCredentials'].forEach(function(k){if(o[k])o[k].forEach(function(c){c.id=dec(c.id);});});
+        btn.disabled=true;
+        var p=enrolling?navigator.credentials.create({publicKey:o}):navigator.credentials.get({publicKey:o});
+        p.then(function(c){
+          var x=c.response, resp={clientDataJSON:enc(x.clientDataJSON)};
+          if(enrolling){resp.attestationObject=enc(x.attestationObject);resp.transports=x.getTransports?x.getTransports():[];}
+          else{resp.authenticatorData=enc(x.authenticatorData);resp.signature=enc(x.signature);if(x.userHandle)resp.userHandle=enc(x.userHandle);}
+          return call({action:'p_finish',token:token,response:{id:c.id,rawId:enc(c.rawId),type:c.type,response:resp,clientExtensionResults:{}}});
+        }).then(function(f){
+          if(f.error){fail(err(f.error));return;}
+          if(enrolling)show('<p style="text-align:center">اكتب هذا الرقم على الكمبيوتر</p><div class="code" style="font-size:2rem">'+String(f.match).replace(/\D/g,'')+'</div>');
+          else show('<p style="text-align:center">اسم المستخدم<br><b style="font-size:1.3rem" dir="ltr">pp1</b></p><p style="text-align:center;margin:0">اكتب هذا الرمز على الكمبيوتر</p><div class="code">'+String(f.code).replace(/\D/g,'')+'</div><p style="text-align:center;color:#b42318;font-size:.85rem">لا تخبر به أحدًا.</p>');
+        }).catch(function(){btn.disabled=false;box.querySelector('.msg').textContent='لم يكتمل التأكيد. أعد المحاولة، وتأكد أن «كلمات السر» مفعّلة في iCloud.';});
+      };
+    });
+  }
+})();
+</script>
+</body>
+</html>
