@@ -942,6 +942,27 @@ setInterval(()=>{if(st.me&&document.visibilityState==='visible')logBeat();},1800
 const hhmm=t=>{const d=new Date(t);return `${pad(d.getHours())}:${pad(d.getMinutes())}`;};
 const dayOf=t=>{const d=new Date(t);return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;};
 const durTxt=ms=>{const m=Math.max(0,Math.round(ms/60000));return m<60?`${m} د`:`${Math.floor(m/60)} س ${pad(m%60)} د`;};
+function ppLoginSummary(list){
+  if(st.me?.role!=='admin')return '';
+  const hours=Array(24).fill(0), people=new Map();
+  const stamp=t=>new Date(t+10800000).toISOString();
+  for(const row of list){
+    const t=Number(row.in);
+    if(!row.uid||!Number.isFinite(t)||t<=0||t>Date.now()+60000)continue;
+    hours[Number(stamp(t).slice(11,13))]++;
+    const p=people.get(row.uid)||{n:0,last:0,name:''};
+    p.n++;
+    if(t>p.last){p.last=t;p.name=row.nm||'—';}
+    people.set(row.uid,p);
+  }
+  const peak=Math.max(...hours), total=hours.reduce((a,b)=>a+b,0);
+  const times=hours.flatMap((n,h)=>n===peak&&n?[String(h).padStart(2,'0')+':00']:[]);
+  const rows=[...people.values()].sort((a,b)=>b.last-a.last).map(p=>
+    '<tr><td>'+esc(p.name)+'</td><td>'+p.n+'</td><td dir="ltr">'+stamp(p.last).slice(0,16).replace('T',' ')+'</td></tr>').join('');
+  return '<div style="margin:14px 0"><h3>إحصاءات الاستخدام</h3><p class="hint">حسب سجل الدخول المطابق للفلاتر، بتوقيت الكويت</p>'+
+    '<div class="row"><span>مرات الدخول <b>'+total+'</b></span><span>المستخدمون النشطون <b>'+people.size+'</b></span><span>ساعات ذروة الدخول <b dir="ltr">'+(times.join('، ')||'—')+'</b></span></div>'+
+    (rows?'<details><summary style="cursor:pointer;margin:10px 0">آخر دخول لكل مستخدم</summary><div style="overflow:auto"><table><thead><tr><th>المستخدم</th><th>مرات الدخول</th><th>آخر دخول</th></tr></thead><tbody>'+rows+'</tbody></table></div></details>':'')+'</div>';
+}
 function vLog(){
   if(st.me.role!=='admin') return '<section class="card"><p style="margin:0">هذه الصفحة لمشرف النظام فقط.</p></section>';
   const lg=st.log=st.log||{uid:'',day:''};
@@ -957,7 +978,7 @@ function vLog(){
   };
   const online=new Set(all.filter(e=>!e.out&&now-(e.last||e.in)<6*60000).map(e=>e.nm));
   const roleN={admin:'مشرف النظام',manager:'مدير النيابة',deputy:'نائب المدير',agent:'وكيل نيابة',staff:'موظف إدخال'};
-  return `<section class="card"><h3>سجل الدخول والخروج</h3>
+  return `<section class="card"><h3>سجل الدخول والخروج</h3>${ppLoginSummary(list)}
     <p class="hint">يظهر لمشرف النظام فقط. يُسجَّل وقت الدخول والخروج لكل مستخدم من أي جهاز. من أغلق الصفحة دون ضغط «تسجيل خروج» يظهر له «لم يسجّل الخروج» مع آخر وقت نشاط.</p>
     <p style="margin:6px 0">المتصلون الآن: <b>${online.size?[...online].map(esc).join('، '):'لا أحد'}</b></p>
     <div class="row">
